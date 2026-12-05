@@ -26,7 +26,12 @@ public static class Cues
             shaft = Pal.Gold, butt = Pal.DarkRed, tip = Pal.Gold, spinMul = 2f },
         new CueInfo { name = "TACO BANDEIRA 2", desc = "Tacada 20% mais forte e mira longa.", price = 400,
             shaft = Pal.Red, butt = Pal.White, tip = Pal.Yellow, powerMul = 1.2f, aimBonus = 40 },
+        new CueInfo { name = "TACO LENDARIO DO BAIANINHO", desc = "Mira longa, forca precisa e efeito em dobro.", price = -1,
+            shaft = new Color32(30, 30, 34, 255), butt = Pal.Gold, tip = Pal.White, aimBonus = 140, powerSpeed = 0.7f, spinMul = 2f, powerMul = 1.2f },
     };
+
+    /// <summary>Índice do taco que só se ganha vencendo o Baianinho (não está à venda).</summary>
+    public const int Legendary = 5;
 
     public static CueInfo Equipped => All[Mathf.Clamp(Game.I.EquippedCue, 0, All.Length - 1)];
 
@@ -37,6 +42,7 @@ public static class Cues
         c.Rect(x, y, len / 3, 3, cue.butt);
         if (cue == All[1]) for (int k = len / 3; k < len; k += 4) c.Rect(x + k, y + 1, 2, 1, Pal.Black);
         if (cue == All[3]) for (int k = 0; k < len; k += 6) c.Set(x + k, y, Pal.White);
+        if (cue == All[Legendary]) for (int k = len / 3; k < len; k += 5) c.Set(x + k, y + 1, Pal.Gold);
         c.Rect(x + len, y, 2, 3, cue.tip);
         c.Rect(x, y + 3, len, 1, Pal.A(Pal.Black, 120));
     }

@@ -30,6 +30,14 @@ public class Game : MonoBehaviour
     public int Money { get; private set; }
     int moneyAtStageStart;
 
+    /// <summary>Campeonato estadual, no Botequim da Orla em Copacabana (liberado após o bairro).</summary>
+    public static readonly StageInfo[] Estadual =
+    {
+        new StageInfo { title = "QUARTAS: MALANDRO DA LAPA", rival = Cast.Malandro, cpuError = 0.03f, shotClock = 20, prize = 200 },
+        new StageInfo { title = "SEMI: DONA CELESTE DO LEBLON", rival = Cast.Celeste, cpuError = 0.022f, shotClock = 18, prize = 300 },
+        new StageInfo { title = "FINAL: REI DA ORLA", rival = Cast.ReiOrla, cpuError = 0.014f, shotClock = 15, prize = 500 },
+    };
+
     public static readonly StageInfo[] Stages =
     {
         new StageInfo { title = "1A RODADA: TUCAO", rival = Cast.Tucao, cpuError = 0.09f, shotClock = 30, prize = 150 },
@@ -107,6 +115,7 @@ public class Game : MonoBehaviour
         TaxiCash = PlayerPrefs.GetInt("taxi", 0);
         OwnedCues = PlayerPrefs.GetInt("cues", 1) | 1;
         EquippedCue = PlayerPrefs.GetInt("cue", 0);
+        Outfits.Load();
     }
 
     void SaveWallet()
@@ -145,9 +154,75 @@ public class Game : MonoBehaviour
         return true;
     }
 
+    /// <summary>Dá um taco de presente (prêmio de missão) e já equipa.</summary>
+    public void GrantCue(int i) { OwnedCues |= 1 << i; EquippedCue = i; SaveWallet(); }
+
     public void EquipCue(int i) { if (OwnsCue(i)) { EquippedCue = i; SaveWallet(); } }
 
     public static bool HasSave => PlayerPrefs.HasKey("stage");
+
+    // ---------------- Copacabana ----------------
+
+    public bool BairroDone => QuestDone("bairro");
+    public int EstadualStage => Testing ? estTest : PlayerPrefs.GetInt("est", 0);
+    int estTest;
+
+    void SetEstadualStage(int v)
+    {
+        estTest = v;
+        if (Testing) return;
+        PlayerPrefs.SetInt("est", v);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Vai para a orla de Copacabana. Na primeira vez passa a cutscene de chegada.</summary>
+    public void GoToCopacabana()
+    {
+        if (!QuestDone("chegada"))
+        {
+            CompleteQuest("chegada");
+            SetScreen(new Cutscene(Story.Chegada, () => SetScreen(new Copacabana())));
+        }
+        else SetScreen(new Copacabana());
+    }
+
+    public void BackToBairro() => SetScreen(new Cutscene(Story.VoltaBairro, () => GoToBairro(Stages.Length - 1)));
+
+    /// <summary>Escolhe o personagem e joga a fase atual do estadual.</summary>
+    public void StartEstadual()
+    {
+        int i = EstadualStage;
+        if (i >= Estadual.Length) return;
+        SetScreen(new Cutscene(Story.EstadualBefore(i), () =>
+            SetScreen(new CharacterSelect("ESTADUAL: QUEM VAI JOGAR?", f =>
+                SetScreen(new PoolGame(Estadual[i], -1, (won, pts) => FinishEstadual(i, won), f)), () => SetScreen(new Copacabana())))));
+    }
+
+    void FinishEstadual(int i, bool won)
+    {
+        if (!won) { SetScreen(new Cutscene(Story.EstadualDefeat(i), () => SetScreen(new Copacabana()))); return; }
+        AddTaxiCash(Estadual[i].prize);
+        SetEstadualStage(i + 1);
+        var beats = Story.EstadualAfter(i);
+        if (i + 1 >= Estadual.Length) beats.AddRange(Story.EstadualEnding);
+        SetScreen(new Cutscene(beats, () => SetScreen(new Copacabana())));
+    }
+
+    /// <summary>
+    /// Grava um save pronto para testar Copacabana: bairro concluído, rivais do bairro liberados,
+    /// estadual no começo e um pouco de caixinha para o guarda-roupa.
+    /// </summary>
+    public static void PrepareCopacabanaSave()
+    {
+        PlayerPrefs.SetInt("stage", Stages.Length - 1);
+        PlayerPrefs.SetInt("money", Goal);
+        PlayerPrefs.SetInt("q_bairro", 1);
+        foreach (var s in Stages) PlayerPrefs.SetInt("q_unl_" + s.rival.id, 1);
+        PlayerPrefs.SetInt("est", 0);
+        PlayerPrefs.DeleteKey("q_chegada");
+        PlayerPrefs.SetInt("taxi", Mathf.Max(PlayerPrefs.GetInt("taxi", 0), 300));
+        PlayerPrefs.Save();
+    }
 
     public void NewGame()
     {
@@ -160,6 +235,7 @@ public class Game : MonoBehaviour
     {
         Money = PlayerPrefs.GetInt("money", 0);
         PendingPowers.Clear();
+        if (BairroDone) { GoToCopacabana(); return; }
         GoToBairro(Mathf.Clamp(PlayerPrefs.GetInt("stage", 0), 0, Stages.Length - 1));
     }
 
@@ -197,12 +273,25 @@ public class Game : MonoBehaviour
             return;
         }
         Money += Stages[i].prize;
-        if (i + 1 < Stages.Length) SetScreen(new Cutscene(Story.AfterStage(i, Money), () => GoToBairro(i + 1)));
+        var rival = Stages[i].rival;
+        bool fresh = Roster.Unlock(rival);
+        if (i + 1 < Stages.Length)
+        {
+            var beats = Story.AfterStage(i, Money);
+            if (fresh) beats.Add(Roster.UnlockBeat(rival, Bg.Bar));
+            SetScreen(new Cutscene(beats, () => GoToBairro(i + 1)));
+        }
         else
         {
-            PlayerPrefs.DeleteKey("stage");
-            PlayerPrefs.DeleteKey("money");
-            SetScreen(new Cutscene(Story.Ending, GoToMenu));
+            var beats = Story.Ending;
+            if (fresh) beats.Insert(1, Roster.UnlockBeat(rival, Bg.Bar));
+            beats.AddRange(Story.Convite);
+            SetScreen(new Cutscene(beats, () =>
+            {
+                CompleteQuest("bairro");
+                if (!Testing) { PlayerPrefs.SetInt("stage", Stages.Length - 1); PlayerPrefs.SetInt("money", Money); PlayerPrefs.Save(); }
+                GoToCopacabana();
+            }));
         }
     }
 

@@ -9,3 +9,6 @@ raimundo 0.62
 madruga 0.63
 mordecai 0.48
 rigby 0.48
+kratos 0.77
+kurt 0.68
+chorao 0.70

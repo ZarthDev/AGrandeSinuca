@@ -97,16 +97,25 @@ public class PoolGame : IScreen, IPausable
     // falas durante a partida
     Face barkWho; string barkText; float barkTime;
 
-    public PoolGame(StageInfo stage, int stageIndex, System.Action<bool, int> onFinish)
+    readonly Face me;          // personagem que o jogador controla
+    readonly Ability ability;  // habilidade especial desse personagem
+    bool foulForgiven;
+
+    float ShotClockMax => stage.shotClock * ability.clockMul;
+
+    public PoolGame(StageInfo stage, int stageIndex, System.Action<bool, int> onFinish, Face player = null)
     {
+        me = player ?? Cast.Acostinho;
+        ability = Roster.AbilityOf(me);
         this.stage = stage;
         this.stageIndex = stageIndex;
         this.onFinish = onFinish;
-        shotClock = stage.shotClock;
+        shotClock = ShotClockMax;
         Rack();
         SpawnToken(); SpawnToken();
         inventory.AddRange(Game.I.PendingPowers);
         Game.I.PendingPowers.Clear();
+        if (ability.extraPower && inventory.Count < MaxInventory) inventory.Add(Random.Range(0, Art.PowerNames.Length));
         Game.I.Music.SetMood(0.65f, false);
     }
 
@@ -251,7 +260,7 @@ public class PoolGame : IScreen, IPausable
         if (Game.I.Clicked && CueSpotFree(Cue.p))
         {
             Game.I.Sfx.Play(Game.I.Sfx.blip);
-            shotClock = stage.shotClock;
+            shotClock = ShotClockMax;
             Enter(State.Aim);
         }
     }
@@ -310,7 +319,7 @@ public class PoolGame : IScreen, IPausable
     void Shoot()
     {
         BeginShot();
-        float speed = (50 + power * power * 420) * (playerTurn ? Cues.Equipped.powerMul : 1f);
+        float speed = (50 + power * power * 420) * (playerTurn ? Cues.Equipped.powerMul * ability.powerMul : 1f);
         shotDir = new Vector2(Mathf.Cos(aimAngle), Mathf.Sin(aimAngle));
         Cue.v = shotDir * speed;
         Game.I.Sfx.Play(Game.I.Sfx.cue, 0.4f + power);
@@ -349,7 +358,7 @@ public class PoolGame : IScreen, IPausable
         if (ballInHand) PlaceCueForCpu();
         var plan = PlanShot(Cue.p, CpuGroup);
         cpuStartAngle = aimAngle;
-        cpuTargetAngle = plan.angle + Random.Range(-stage.cpuError, stage.cpuError);
+        cpuTargetAngle = plan.angle + Random.Range(-stage.cpuError, stage.cpuError) * ability.cpuErrorMul;
         cpuPower = plan.power;
         spin = 0;
         Enter(State.CpuThink);
@@ -444,7 +453,7 @@ public class PoolGame : IScreen, IPausable
 
     // ---------------- Física ----------------
 
-    float PocketRadius(int i) => (i == 1 || i == 4 ? SidePocket : CornerPocket) * (pwCacapa && playerTurn ? 1.7f : 1f);
+    float PocketRadius(int i) => (i == 1 || i == 4 ? SidePocket : CornerPocket) * (pwCacapa && playerTurn ? 1.7f : 1f) * (playerTurn ? ability.pocketMul : 1f);
 
     void Simulate(float dt)
     {
@@ -510,7 +519,7 @@ public class PoolGame : IScreen, IPausable
         if ((a.n == 0 || b.n == 0) && firstHit == 0)
         {
             firstHit = a.n == 0 ? b.n : a.n;
-            Cue.v += shotDir * (spin * rel * 0.55f * (playerTurn ? Cues.Equipped.spinMul : 1f)); // seguida ou puxada
+            Cue.v += shotDir * (spin * rel * 0.55f * (playerTurn ? Cues.Equipped.spinMul * ability.spinMul : 1f)); // seguida ou puxada
         }
     }
 
@@ -595,13 +604,19 @@ public class PoolGame : IScreen, IPausable
         isBreak = false;
         buzinaShot = false;
         spin = 0;
-        shotClock = stage.shotClock;
+        shotClock = ShotClockMax;
 
         if (keepTurn && ownPotted > 0) AddPopup("CONTINUA!", Pal.Lime, null);
         if (!keepTurn) playerTurn = !playerTurn;
 
         if (tokens.Count < 2 && Random.value < 0.35f) SpawnToken();
-        NextTurn(foul != null, !keepTurn);
+        bool ballInHand = foul != null;
+        if (ballInHand && !playerTurn && ability.forgiveFoul && !foulForgiven)
+        {
+            foulForgiven = true; ballInHand = false; // a falta foi do jogador: o rival joga sem bola na mão
+            ShowBanner(ability.name + ": FALTA PERDOADA!", Pal.Cyan);
+        }
+        NextTurn(ballInHand, !keepTurn);
     }
 
     /// <summary>Pastel Turbo: além da bola encaçapada, some mais uma do próprio grupo.</summary>
@@ -629,7 +644,7 @@ public class PoolGame : IScreen, IPausable
         Game.I.Sfx.Play(Game.I.Sfx.miss);
         power = 0;
         playerTurn = !playerTurn;
-        shotClock = stage.shotClock;
+        shotClock = ShotClockMax;
         NextTurn(true, true);
     }
 
@@ -749,24 +764,24 @@ public class PoolGame : IScreen, IPausable
         if (playerTurn)
         {
             if (foul) Bark(rival, "Falta! Bola na mao pra mim, " + (rival == Cast.Tucao ? "cunhado!" : "taxista!"));
-            else if (ownPotted && onEight) Bark(Cast.Acostinho, "Agora e a oito. Segura, Dona Nene!");
-            else if (ownPotted) Bark(Cast.Acostinho, breakShot ? "Saida de campeao! Taxista sabe largar!" : Pick(AcostinhoPot));
+            else if (ownPotted && onEight) Bark(me, "Agora e a oito. Segura, Dona Nene!");
+            else if (ownPotted) Bark(me, breakShot ? "Saida de campeao! Taxista sabe largar!" : Pick(AcostinhoPot));
             else if (Random.value < 0.7f) Bark(rival, Pick(RivalTaunt(rival)));
-            else Bark(Cast.Acostinho, Pick(AcostinhoMiss));
+            else Bark(me, Pick(AcostinhoMiss));
         }
         else
         {
-            if (foul) Bark(Cast.Acostinho, "Falta! Me da essa branca aqui!");
+            if (foul) Bark(me, "Falta! Me da essa branca aqui!");
             else if (ownPotted && onEight) Bark(rival, "Agora e a oito. Ja era, taxista!");
             else if (ownPotted) Bark(rival, Pick(RivalBrag(rival)));
-            else Bark(Cast.Acostinho, Pick(AcostinhoOnCpuMiss));
+            else Bark(me, Pick(AcostinhoOnCpuMiss));
         }
     }
 
     void DrawBark(PixelCanvas c)
     {
         if (barkTime <= 0 || barkText == null) return;
-        bool left = barkWho == Cast.Acostinho;
+        bool left = barkWho == me;
         string name = barkWho.name.ToUpperInvariant() + ":";
         string text = PixelCanvas.Clean(barkText);
         int w = Mathf.Min(236, PixelCanvas.TextWidth(PixelCanvas.Clean(name)) + PixelCanvas.TextWidth(text) + 18);
@@ -852,7 +867,7 @@ public class PoolGame : IScreen, IPausable
         int dashOffset = (int)(t * 10);
         Vector2 from = Cue.p;
         bool mira = pwMira && !cpu;
-        float maxLen = cpu ? 40 : mira ? 600 : 120 + Cues.Equipped.aimBonus;
+        float maxLen = cpu ? 40 : mira ? 600 : 120 + Cues.Equipped.aimBonus + ability.aimBonus;
         int bounces = mira ? 3 : 0;
         for (int k = 0; k <= bounces && maxLen > 0; k++)
         {
@@ -939,7 +954,7 @@ public class PoolGame : IScreen, IPausable
 
         if (playerTurn && (state == State.Aim || state == State.Charging))
         {
-            float frac = Mathf.Clamp01(shotClock / stage.shotClock);
+            float frac = Mathf.Clamp01(shotClock / ShotClockMax);
             c.Rect((int)L, 170, (int)((R - L) * frac), 3, frac < 0.3f ? Pal.Red : Pal.Lime);
             c.Text(Mathf.CeilToInt(shotClock).ToString(), (int)R + 4, 168, frac < 0.3f ? Pal.Red : Pal.White, 1, true);
         }
@@ -947,7 +962,7 @@ public class PoolGame : IScreen, IPausable
         // painel esquerdo: Acostinho e poderes
         c.Rect(0, 27, 38, 153, Pal.A(Pal.Black, 170));
         if (playerTurn) c.Frame(1, 28, 36, 44, Pal.Lime);
-        Art.Portrait(c, Cast.Acostinho, 3, 30, 2, barkTime > 0 && barkWho == Cast.Acostinho && (int)(t * 8) % 2 == 0, Mathf.Repeat(t, 3.3f) < 0.12f);
+        Art.Portrait(c, me, 3, 30, 2, barkTime > 0 && barkWho == me && (int)(t * 8) % 2 == 0, Mathf.Repeat(t, 3.3f) < 0.12f);
         c.Text("PODER", 4, 74, Pal.Cyan, 1, true);
         for (int k = 0; k < MaxInventory; k++)
         {

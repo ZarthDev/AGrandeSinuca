@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black }
+public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black, Beach, Stadium, Studio }
 
 /// <summary>Uma fala: cenário, quem está à esquerda e à direita, e quem fala.</summary>
 public class Beat
@@ -142,6 +142,9 @@ public class Cutscene : IScreen
             case Bg.Pastelaria: Art.Pastelaria(c, t); break;
             case Bg.Oficina: Art.Oficina(c, t); break;
             case Bg.Bar: Art.BarRoom(c, t); Art.Crowd(c, t, 150); break;
+            case Bg.Beach: CopaArt.Beach(c, t); break;
+            case Bg.Stadium: CopaArt.Stadium(c, t); break;
+            case Bg.Studio: CopaArt.Studio(c, t); break;
             default: c.Clear(Pal.Black); break;
         }
         if (b.taxi) Art.Taxi(c, 138, 100, t);
@@ -289,6 +292,74 @@ public static class Story
         new Beat(Bg.Party, Cast.Nene, Cast.Bebela, Cast.Bebela, "Acostinho... os pasteis do Beicola! Voce cumpriu a promessa!"),
         new Beat(Bg.Party, Cast.Nene, A, Cast.Nene, "Ai, meu genro... voce e um genro de ouro. Quer um pastelzinho?"),
         new Beat(Bg.Party, Cast.Nene, A, A, "Eu sempre disse, Dona Nene. Agora... alguem viu o meu taco? Tem campeonato estadual mes que vem!"),
-        new Beat(Bg.Black, null, null, null, "FIM. Obrigado por jogar A Grande Sinuca: Operacao Taxista!"),
+        new Beat(Bg.Black, null, null, null, "FIM DO CAMPEONATO DO BAIRRO. Mas a historia continua..."),
+    };
+
+    /// <summary>Depois do título do bairro: o convite para o estadual em Copacabana.</summary>
+    public static List<Beat> Convite => new List<Beat>
+    {
+        new Beat(Bg.House, A, Cast.Carteiro, Cast.Carteiro, "Acostinho! Carta registrada. Dessa vez nao e do Detran: e da Federacao de Sinuca!"),
+        new Beat(Bg.House, A, Cast.Carteiro, A, "'O campeao do bairro esta convidado para o CAMPEONATO ESTADUAL, na orla de Copacabana.'"),
+        new Beat(Bg.House, A, Cast.Bebela, Cast.Bebela, "Copacabana?! Amor, me leva! Eu quero ver o mar, o calcadao, o Maracana!"),
+        new Beat(Bg.House, A, Cast.Nene, Cast.Nene, "Vai, meu filho. Mas o bairro continua aqui. Volta pra comer pastel."),
+        new Beat(Bg.Street, A, null, A, "Taxi abastecido, taco no porta-malas. Rumo a zona sul!", true),
+    };
+
+    /// <summary>Primeira chegada a Copacabana.</summary>
+    public static List<Beat> Chegada => new List<Beat>
+    {
+        new Beat(Bg.Beach, A, null, A, "Copacabana! O mar, o calcadao de ondinha, o Cristo la de longe... e eu de taxi!"),
+        new Beat(Bg.Beach, A, Cast.ReiOrla, Cast.ReiOrla, "Ih, olha o taxista do suburbio. Aqui na orla quem manda no taco e o Rei da Orla, meu camarada."),
+        new Beat(Bg.Beach, A, Cast.ReiOrla, A, "Rei? Eu sou campeao do bairro. Me ve uma mesa que eu te mostro a coroa."),
+        new Beat(Bg.Beach, A, null, null, "DICA: o Botequim da Orla sedia o estadual. Ha missoes pela orla (TAB). O onibus leva de volta ao bairro."),
+    };
+
+    public static List<Beat> VoltaBairro => new List<Beat>
+    {
+        new Beat(Bg.Street, A, Cast.Tucao, Cast.Tucao, "Olha quem voltou! O turista de Copacabana! Trouxe lembrancinha, cunhado?"),
+        new Beat(Bg.Street, A, Cast.Tucao, A, "Trouxe areia no sapato, Tucao. Serve?"),
+    };
+
+    public static List<Beat> EstadualBefore(int i)
+    {
+        var rival = Game.Estadual[i].rival;
+        string line = i == 0 ? "Malandro que e malandro nao corre, taxista. Ginga. Bora ver tua ginga na mesa."
+            : i == 1 ? "Querido, eu jogo sinuca desde que o Leblon era mato. Tente nao sujar o pano."
+            : "A orla e minha ha vinte anos. Hoje o taxi vai voltar pro suburbio de reboque.";
+        return new List<Beat>
+        {
+            new Beat(Bg.Beach, A, rival, null, "CAMPEONATO ESTADUAL - " + Game.Estadual[i].title),
+            new Beat(Bg.Bar, A, rival, rival, line),
+            new Beat(Bg.Bar, A, rival, A, i == 2 ? "Coroa de rei se troca, meu irmao. Bandeira dois!" : "Vamos nessa. O taximetro ta rodando."),
+        };
+    }
+
+    public static List<Beat> EstadualAfter(int i) => new List<Beat>
+    {
+        new Beat(Bg.Bar, A, Game.Estadual[i].rival, Game.Estadual[i].rival, i == 0 ? "Ginga boa, taxista. Respeito." : "Hmpf. Sorte de principiante."),
+        new Beat(Bg.Beach, A, null, A, "Mais uma! Premio na caixinha: R$ " + Game.Estadual[i].prize + "."),
+    };
+
+    public static List<Beat> EstadualDefeat(int i) => new List<Beat>
+    {
+        new Beat(Bg.Bar, A, Game.Estadual[i].rival, Game.Estadual[i].rival, "Volta pra orla e treina mais, taxista."),
+        new Beat(Bg.Beach, A, null, A, "Perdi uma batalha, nao a guerra. Volto no botequim quando estiver pronto."),
+    };
+
+    public static List<Beat> EstadualEnding => new List<Beat>
+    {
+        new Beat(Bg.Bar, A, Cast.ReiOrla, Cast.ReiOrla, "Perdi a coroa... pra um taxista do suburbio. A orla nunca mais sera a mesma."),
+        new Beat(Bg.Beach, A, Cast.Bebela, Cast.Bebela, "CAMPEAO ESTADUAL! Amor, voce e o maior taxista-atleta do Rio de Janeiro!"),
+        new Beat(Bg.Beach, A, Cast.Nene, Cast.Nene, "Meu genro na televisao! Vou contar pra rua inteira. Duas vezes."),
+        new Beat(Bg.Beach, A, null, A, "E agora? Brasileiro? Mundial? Primeiro, um pastel do Beicola."),
+        new Beat(Bg.Black, null, null, null, "CAMPEAO ESTADUAL! Copacabana e o bairro continuam abertos para missoes, treino e revanches."),
+    };
+
+    public static List<Beat> KratosAparece => new List<Beat>
+    {
+        new Beat(Bg.Bar, A, Cast.Kratos, null, "As luzes do bar piscam. Um trovao. Um homem enorme, careca e barbudo entra pela porta."),
+        new Beat(Bg.Bar, A, Cast.Kratos, Cast.Kratos, "Vi voce derrotar a ave e a criatura. Garoto... voce luta com um bastao de madeira. Me ensine."),
+        new Beat(Bg.Bar, A, Cast.Kratos, A, "Bastao nao, chefe: TACO. E aqui no bairro a gente resolve tudo na sinuca."),
+        new Beat(Bg.Bar, A, Cast.Kratos, Cast.Kratos, "Entao que seja. Nos encontraremos na orla."),
     };
 }

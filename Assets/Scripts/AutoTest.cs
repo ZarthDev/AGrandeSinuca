@@ -10,6 +10,12 @@ public class AutoTest : MonoBehaviour
     public static void TryStart(Game game)
     {
         var args = System.Environment.GetCommandLineArgs();
+        if (System.Array.IndexOf(args, "-preparesave") >= 0)
+        {
+            Game.PrepareCopacabanaSave(); // save pronto para testar Copacabana direto
+            Application.Quit();
+            return;
+        }
         if (System.Array.IndexOf(args, "-autotest") < 0) return;
         game.Testing = true;
         var t = game.gameObject.AddComponent<AutoTest>();
@@ -76,11 +82,37 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.5f); Shot("16-guitarra-menu");
         duel.DebugStart(1);
         yield return new WaitForSeconds(6f); Shot("16-guitarra-tocando");
-        var acapulco = new TaxiRide(ok => { });
+        var acapulco = new TaxiRide(TaxiMission.Acapulco, ok => { });
         Game.I.SetScreen(acapulco);
         yield return new WaitForSeconds(3f); Shot("17-acapulco");
         acapulco.DebugArrive();
         yield return new WaitForSeconds(1.5f); Shot("17-acapulco-fim");
+        var copa = new Copacabana();
+        Game.I.SetScreen(copa);
+        foreach (var (x, y) in new[] { (160, 200), (380, 170), (620, 180), (870, 240), (1270, 160) })
+        {
+            copa.DebugMoveTo(x, y);
+            yield return new WaitForSeconds(0.6f); Shot("19-copa-" + x);
+        }
+        Game.I.SetScreen(new Wardrobe("BRECHO DA ORLA", () => { }));
+        yield return new WaitForSeconds(0.5f); Shot("20-roupas");
+        Game.I.SetScreen(new CharacterSelect("QUEM VAI JOGAR?", f => { }, () => { }));
+        yield return new WaitForSeconds(0.5f); Shot("21-personagens");
+        Game.I.SetScreen(new PoolGame(Game.Estadual[0], -1, (w, p) => { }, Cast.Paulao));
+        yield return new WaitForSeconds(2f); Shot("22-estadual-paulao");
+        var bola = new Football(w => { });
+        Game.I.SetScreen(bola);
+        yield return new WaitForSeconds(4f); Shot("23-maracana");
+        Game.I.SetScreen(GuitarDuel.Kurt(() => { }));
+        yield return new WaitForSeconds(0.5f); Shot("24-kurt");
+        var chorao = new TaxiRide(TaxiMission.Estudio, ok => { });
+        Game.I.SetScreen(chorao);
+        yield return new WaitForSeconds(2f); chorao.DebugArrive();
+        yield return new WaitForSeconds(1.5f); Shot("25-estudio");
+        Game.I.SetScreen(new Cutscene(Story.KratosAparece, () => { }));
+        yield return new WaitForSeconds(2.5f); Shot("26-kratos");
+        Game.I.SetScreen(new Cutscene(Story.Chegada, () => { }));
+        yield return new WaitForSeconds(2.5f); Shot("27-chegada");
         Game.I.SetScreen(new Training());
         yield return new WaitForSeconds(0.5f); Shot("18-treino");
         var mm = new Overworld(1);

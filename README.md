@@ -42,6 +42,37 @@ Segure **TAB** no bairro para ver as missões secundárias:
 
 O duelo de guitarra usa as teclas D F J K ou as setas, em 3 músicas originais.
 
+## Copacabana, elenco e roupas
+
+Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, disputado em 3 fases no Botequim da Orla, em Copacabana. Na orla estão o calçadão de ondas, a praia, o brechó, o salão de sinuca, o estúdio e o **Maracanã**. O ônibus vai e volta entre o bairro e Copacabana a qualquer momento.
+
+**Elenco jogável:** cada rival vencido vira personagem jogável, com uma habilidade única. Escolha quem joga no modo treino (tecla C) e no estadual.
+
+| Personagem | Habilidade |
+|---|---|
+| Acostinho | Jeitinho: começa com um poder extra |
+| Tucão | Sorte de Cunhado: a primeira falta é perdoada |
+| Lineuzinho | Norma Técnica: mira bem mais longa |
+| Caco | Classe A: tempo dobrado em cada tacada |
+| Raimundo | Geometria: efeito em dobro e mira mais longa |
+| Paulão | Força de Kombi: tacadas 30% mais fortes |
+| Mordecai e Rigby | Zoeira: a CPU erra 60% mais |
+| Kratos | Fúria Espartana: caçapas 30% maiores. Liberado ao vencer Mordecai e Rigby |
+| Baianinho | Mão de Ouro: mira, força e efeito de mestre |
+
+**Roupas:** compre e vista roupas no guarda-roupa da sala ou no brechó da orla.
+
+**Missões de Copacabana** (veja com TAB):
+
+| Missão | Recompensa |
+|---|---|
+| Duelo de guitarra com o Kurt Cobain Paulista (3 músicas) | R$ 50 por música |
+| Levar o Chorão ao estúdio (corrida de táxi) | R$ 80 |
+| Vencer o Baianinho de Mauá na sinuca | Taco Lendário |
+| Jogar contra a seleção no Maracanã (futebol) | R$ 100 |
+
+Para gerar um save pronto para Copacabana, rode o jogo com `-preparesave`.
+
 ## Build e autoteste
 ```bash
 Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildMac

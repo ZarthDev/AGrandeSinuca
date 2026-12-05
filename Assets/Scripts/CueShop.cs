@@ -38,6 +38,7 @@ public class CueShop : IScreen
     {
         var cue = Cues.All[sel];
         if (Game.I.OwnsCue(sel)) { Game.I.EquipCue(sel); Say("EQUIPADO: " + cue.name); Game.I.Sfx.Play(Game.I.Sfx.blip); }
+        else if (cue.price < 0) { Say("SO GANHANDO DO BAIANINHO DE MAUA!"); Game.I.Sfx.Play(Game.I.Sfx.miss); }
         else if (Game.I.BuyCue(sel)) { Say("COMPROU: " + cue.name + "!"); Game.I.Sfx.Play(Game.I.Sfx.win); }
         else { Say("FALTA R$ " + (cue.price - Game.I.TaxiCash) + ". BORA FAZER CORRIDA!"); Game.I.Sfx.Play(Game.I.Sfx.miss); }
     }
@@ -60,7 +61,7 @@ public class CueShop : IScreen
             Cues.DrawFlat(c, cue, 26, y + 4, 60 + (on ? Mathf.RoundToInt(Mathf.Sin(t * 6) * 2) : 0));
             c.Text(cue.name, 98, y + 3, on ? Pal.Yellow : Pal.White);
             c.Text(cue.desc, 98, y + 12, Pal.Gray);
-            string tag = Game.I.EquippedCue == i ? "EM USO" : Game.I.OwnsCue(i) ? "SEU" : "R$ " + cue.price;
+            string tag = Game.I.EquippedCue == i ? "EM USO" : Game.I.OwnsCue(i) ? "SEU" : cue.price < 0 ? "LENDARIO" : "R$ " + cue.price;
             var tagCol = Game.I.EquippedCue == i ? Pal.Lime : Game.I.OwnsCue(i) ? Pal.Cyan : (Game.I.TaxiCash >= cue.price ? Pal.Gold : Pal.Red);
             c.Text(tag, 294 - PixelCanvas.TextWidth(PixelCanvas.Clean(tag)), y + 3, tagCol);
         }

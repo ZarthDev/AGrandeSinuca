@@ -78,7 +78,7 @@ public class Overworld : IScreen, IPausable
         places.Add(new Place { door = new Vector2(790, SidewalkTop + 4), prompt = "E: LER O JORNAL", action = Banca });
         places.Add(new Place { door = new Vector2(925, SidewalkTop + 4), prompt = "E: ESCOLA ESTADUAL", action = Escola });
         places.Add(new Place { door = new Vector2(1085, SidewalkTop + 4), prompt = "E: ENTRAR NA IGREJA", action = Igreja });
-        places.Add(new Place { door = new Vector2(1186, 160), prompt = "E: ESPERAR O ONIBUS", action = Onibus });
+        places.Add(new Place { door = new Vector2(1186, 160), prompt = Game.I.BairroDone ? "E: ONIBUS PARA COPACABANA" : "E: ESPERAR O ONIBUS", action = Onibus });
 
         npcs.Add(new Npc { face = Cast.Madruga, p = new Vector2(1196, 170), home = new Vector2(1196, 170), talk = TalkMadruga });
         npcs.Add(new Npc { face = Cast.Marta, p = new Vector2(28, 160), home = new Vector2(28, 160), talk = TalkMarta });
@@ -240,6 +240,7 @@ public class Overworld : IScreen, IPausable
         r.npcs.Add(new RoomNpc { face = Cast.Nene, p = new Vector2(80, 104), task = Task.Tricot, talk = TalkNene });
         r.npcs.Add(new RoomNpc { face = Cast.Bebela, p = new Vector2(258, 98), task = Task.Tv, talk = TalkBebela });
         r.npcs.Add(new RoomNpc { face = Cast.Lineuzinho, p = new Vector2(206, 130), task = Task.Jornal, talk = TalkLineu });
+        r.spots.Add(new RoomSpot { p = new Vector2(290, 96), prompt = "E: GUARDA-ROUPA", action = () => Game.I.SetScreen(new Wardrobe("GUARDA-ROUPA", ShowBack)) });
         return r;
     }
 
@@ -296,7 +297,7 @@ public class Overworld : IScreen, IPausable
         r.solids.Add(new RectInt(196, 50, 110, 52));
         r.solids.Add(new RectInt(12, 70, 26, 34));
         r.solids.Add(new RectInt(150, 74, 30, 24));
-        if (stage < Game.Stages.Length - 1)
+        if (stage < Game.Stages.Length - 1 || Game.I.BairroDone)
             r.npcs.Add(new RoomNpc { face = Cast.Paulao, p = new Vector2(250, 112), task = Task.Chave, talk = TalkPaulao });
         else
             r.spots.Add(new RoomSpot { p = new Vector2(250, 110), prompt = "E: LER O BILHETE NA KOMBI", action = () => inside.Talk(PauloBilhete()) });
@@ -322,7 +323,7 @@ public class Overworld : IScreen, IPausable
             c.Rect(236, 70, 80, 30, new Color32(110, 70, 50, 255)); c.Rect(236, 70, 80, 2, new Color32(150, 100, 70, 255));
             c.Rect(244, 50, 12, 20, Pal.Black); c.Rect(296, 50, 12, 20, Pal.Black); // caixas de som
             c.Circle(250, 58, 3, Pal.DarkGray); c.Circle(302, 58, 3, Pal.DarkGray);
-            c.Text("TUCAO E OS INADIMPLENTES", 232, 40, (int)(tt * 2) % 2 == 0 ? Pal.Yellow : Pal.Orange);
+            c.TextCenter("TUCAO E OS", 276, 30, (int)(tt * 2) % 2 == 0 ? Pal.Yellow : Pal.Orange); c.TextCenter("INADIMPLENTES", 276, 38, (int)(tt * 2) % 2 == 0 ? Pal.Yellow : Pal.Orange);
             // mesa do campeonato
             c.Rect(118, 90, 84, 36, Pal.Wood); c.Rect(122, 94, 76, 28, Pal.Felt);
             foreach (var (px, py) in new[] { (122, 94), (158, 94), (196, 94), (122, 120), (158, 120), (196, 120) }) c.Circle(px, py, 2, Pal.Black);
@@ -335,7 +336,7 @@ public class Overworld : IScreen, IPausable
         r.solids.Add(new RectInt(116, 88, 88, 40));
         r.solids.Add(new RectInt(236, 66, 80, 34));
         r.solids.Add(new RectInt(76, 138, 44, 22));
-        r.spots.Add(new RoomSpot { p = new Vector2(160, 136), prompt = "E: JOGAR A FASE " + (stage + 1) + "/" + Game.Stages.Length, action = Bar });
+        r.spots.Add(new RoomSpot { p = new Vector2(160, 136), prompt = Game.I.BairroDone ? "E: VER O TROFEU" : "E: JOGAR A FASE " + (stage + 1) + "/" + Game.Stages.Length, action = Bar });
         r.npcs.Add(new RoomNpc { face = Cast.Tucao, p = new Vector2(276, 104), task = Task.Guitarra, talk = TalkGuitarra });
         r.npcs.Add(new RoomNpc { face = Cast.Mordecai, p = new Vector2(64, 146), task = Task.Taco, talk = TalkMordecai });
         r.npcs.Add(new RoomNpc { face = Cast.Rigby, p = new Vector2(132, 152), task = Task.Taco, talk = TalkMordecai });
@@ -375,6 +376,12 @@ public class Overworld : IScreen, IPausable
                     Game.I.CompleteQuest(Missions.Sinuca);
                     Game.I.AddTaxiCash(MordecaiStage.prize);
                     beats.Add(B(null, "MISSAO COMPLETA! Caixinha +R$ " + MordecaiStage.prize + "."));
+                    if (Roster.Unlock(Cast.Mordecai)) beats.Add(Roster.UnlockBeat(Cast.Mordecai, Bg.Bar));
+                    if (Roster.Unlock(Cast.Kratos))
+                    {
+                        beats.AddRange(Story.KratosAparece);
+                        beats.Add(Roster.UnlockBeat(Cast.Kratos, Bg.Bar));
+                    }
                 }
                 beats.Add(B(Cast.Mordecai, "Cara... perdemos pra um taxista. Ninguem pode saber disso."));
                 beats.Add(B(Cast.Rigby, "Isso nao conta! Eu tava com o taco torto!"));
@@ -419,7 +426,7 @@ public class Overworld : IScreen, IPausable
 
     void StartAcapulco()
     {
-        Game.I.SetScreen(new TaxiRide(ok =>
+        Game.I.SetScreen(new TaxiRide(TaxiMission.Acapulco, ok =>
         {
             var M = Cast.Madruga;
             var beats = new List<Beat>();
@@ -499,7 +506,15 @@ public class Overworld : IScreen, IPausable
         new Beat(Bg.Oficina, A, null, A, "Ele ta nervoso. Taxista sente o medo no retrovisor."),
     };
 
-    void Bar() => Game.I.StartStage(stage);
+    void Bar()
+    {
+        if (!Game.I.BairroDone) { Game.I.StartStage(stage); return; }
+        inside.Talk(new List<Beat>
+        {
+            new Beat(Bg.Bar, A, Cast.Paulao, null, "Na parede do bar, o trofeu: 'ACOSTINHO CARRARA - CAMPEAO DO BAIRRO'. O estadual e em Copacabana (onibus no fim da rua)."),
+            new Beat(Bg.Bar, A, Cast.Paulao, A, "Revanche com qualquer um? E so ir no modo treino."),
+        });
+    }
     void Loja() => Game.I.SetScreen(new CueShop(() => Game.I.SetScreen(this)));
     void Taxi() => Game.I.SetScreen(new TaxiRide(() => Game.I.SetScreen(this)));
 
@@ -652,11 +667,17 @@ public class Overworld : IScreen, IPausable
         Talk(new List<Beat> { ask });
     }
 
-    void Onibus() => Talk(new List<Beat>
+    void Onibus()
+    {
+        if (Game.I.BairroDone) { Game.I.GoToCopacabana(); return; }
+        Talk(OnibusFechado());
+    }
+
+    List<Beat> OnibusFechado() => new List<Beat>
     {
         new Beat(Bg.Street, A, null, null, "PONTO DE ONIBUS. Proximo onibus: quando Deus quiser."),
         new Beat(Bg.Street, A, null, A, "Taxista esperando onibus? Isso nunca aconteceu. Ninguem viu."),
-    });
+    };
 
     List<Beat> TalkLineu() => new List<Beat>
     {
@@ -1074,10 +1095,16 @@ public class Overworld : IScreen, IPausable
     /// <summary>Bonequinho em coordenadas de tela, com os pés em (px, py). Usado também nos interiores.</summary>
     public static void Walker(PixelCanvas c, Face f, int px, int py, int dir, float walk)
     {
+        WalkerBody(c, f, px, py, dir, walk);
+        if (f == Cast.Acostinho) Outfits.Overlay(c, px - 6, py - 22, dir, walk > 0 ? ((int)(walk * 8) % 2) : -1);
+    }
+
+    static void WalkerBody(PixelCanvas c, Face f, int px, int py, int dir, float walk)
+    {
         int x = px - 6, y = py - 22;
         int step = walk > 0 ? ((int)(walk * 8) % 2) : -1;
         var outline = new Color32(30, 20, 26, 255);
-        var pants = f == Cast.Raimundo || f == Cast.Caco ? new Color32(40, 50, 44, 255) : new Color32(50, 60, 110, 255);
+        var pants = f == Cast.Acostinho ? Outfits.Current.pants : f == Cast.Raimundo || f == Cast.Caco ? new Color32(40, 50, 44, 255) : new Color32(50, 60, 110, 255);
         var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.3f);
         var skinDark = Color32.Lerp(f.skin, Pal.Black, 0.25f);
         c.Rect(x + 1, y + 21, 10, 2, new Color32(0, 0, 0, 70));

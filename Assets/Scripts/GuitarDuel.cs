@@ -19,7 +19,14 @@ public class GuitarDuel : IScreen, IPausable
 
     class Note { public float time; public int lane; public bool done, hit, rivalHit; }
 
-    static readonly Song[] Songs =
+    static readonly Song[] KurtSongs =
+    {
+        new Song { name = "SEM PLUGUE NA ORLA", bpm = 112, seed = 41, density = 0.55f, rivalAcc = 0.84f, root = 147f, scale = new[] { 0, 3, 7, 10 } },
+        new Song { name = "GAROA ELETRICA", bpm = 128, seed = 53, density = 0.58f, rivalAcc = 0.88f, root = 165f, scale = new[] { 0, 2, 5, 7 } },
+        new Song { name = "GRUNGE DA PAULISTA", bpm = 144, seed = 67, density = 0.62f, rivalAcc = 0.91f, root = 123f, scale = new[] { 0, 3, 5, 6 } },
+    };
+
+    static readonly Song[] TucaoSongs =
     {
         new Song { name = "SAMBA DO TAXIMETRO", bpm = 100, seed = 11, density = 0.30f, rivalAcc = 0.70f, root = 196f, scale = new[] { 0, 4, 7, 9 } },
         new Song { name = "PAGODE DA SOGRA", bpm = 116, seed = 23, density = 0.42f, rivalAcc = 0.80f, root = 220f, scale = new[] { 0, 3, 5, 7 } },
@@ -56,9 +63,24 @@ public class GuitarDuel : IScreen, IPausable
     bool won;
     string reward;
 
-    public GuitarDuel(System.Action onDone) { this.onDone = onDone; }
+    readonly Face rival;
+    readonly Song[] Songs;
+    readonly string questKey, band, loseLine;
+    readonly int prize;
 
-    static string SongKey(int i) => "guitarra" + i;
+    /// <summary>Duelo contra o Tucão no bar do bairro.</summary>
+    public GuitarDuel(System.Action onDone) : this(onDone, Cast.Tucao, TucaoSongs, Missions.Guitarra, "TUCAO E OS INADIMPLENTES DESAFIAM VOCE", "\"ISSO E TALENTO, CUNHADO. NAO SE APRENDE.\"", 30) { }
+
+    /// <summary>Duelo contra o Kurt Cobain Paulista no quiosque de Copacabana.</summary>
+    public static GuitarDuel Kurt(System.Action onDone) =>
+        new GuitarDuel(onDone, Cast.Kurt, KurtSongs, Missions.Kurt, "O KURT COBAIN PAULISTA TROUXE A GAROA PRA ORLA", "\"SEM PLUGUE, SEM PRESSA, SEM PERDAO, MANO.\"", 50);
+
+    GuitarDuel(System.Action onDone, Face rival, Song[] songs, string questKey, string band, string loseLine, int prize)
+    {
+        this.onDone = onDone; this.rival = rival; Songs = songs; this.questKey = questKey; this.band = band; this.loseLine = loseLine; this.prize = prize;
+    }
+
+    string SongKey(int i) => questKey + i;
 
     public void DebugStart(int i) { sel = i; StartSong(); }
     public void DebugPlayAll(float accuracy)
@@ -232,15 +254,15 @@ public class GuitarDuel : IScreen, IPausable
             if (!Game.I.QuestDone(SongKey(sel)))
             {
                 Game.I.CompleteQuest(SongKey(sel));
-                Game.I.AddTaxiCash(30);
-                reward = "CAIXINHA +R$ 30";
+                Game.I.AddTaxiCash(prize);
+                reward = "CAIXINHA +R$ " + prize;
                 bool all = true;
                 for (int i = 0; i < Songs.Length; i++) all &= Game.I.QuestDone(SongKey(i));
-                if (all && !Game.I.QuestDone(Missions.Guitarra))
+                if (all && !Game.I.QuestDone(questKey))
                 {
-                    Game.I.CompleteQuest(Missions.Guitarra);
+                    Game.I.CompleteQuest(questKey);
                     Game.I.GivePower(5);
-                    reward = "MISSAO COMPLETA! +R$ 30 E BUZINACO";
+                    reward = "MISSAO COMPLETA! +R$ " + prize + " E BUZINACO";
                 }
             }
         }
@@ -264,8 +286,8 @@ public class GuitarDuel : IScreen, IPausable
     void DrawSelect(PixelCanvas c)
     {
         c.TextCenter("DUELO DE GUITARRA", 160, 14, Pal.Pink, 2);
-        c.TextCenter("TUCAO E OS INADIMPLENTES DESAFIAM VOCE", 160, 32, Pal.Cyan);
-        Art.Portrait(c, Cast.Tucao, 18, 50, 2, (int)(t * 6) % 2 == 0);
+        c.TextCenter(band, 160, 32, Pal.Cyan);
+        Art.Portrait(c, rival, 18, 50, 2, (int)(t * 6) % 2 == 0);
         Art.Portrait(c, Cast.Acostinho, 254, 50, 2, false, false, true);
         for (int i = 0; i < Songs.Length; i++)
         {
@@ -276,7 +298,7 @@ public class GuitarDuel : IScreen, IPausable
             c.Text(Songs[i].bpm + " BPM" + (beat ? "  VENCIDA" : ""), 104, y + 6, beat ? Pal.Lime : Pal.Gray);
         }
         c.TextCenter("TECLAS D F J K (OU SETAS) QUANDO A NOTA CRUZAR A LINHA", 160, 132, Pal.White);
-        c.TextCenter("CADA MUSICA VENCIDA: R$ 30.  AS TRES: MISSAO COMPLETA", 160, 142, Pal.Gold);
+        c.TextCenter("CADA MUSICA VENCIDA: R$ " + prize + ".  AS TRES: MISSAO COMPLETA", 160, 142, Pal.Gold);
         c.TextCenter("ENTER: TOCAR    Q: VOLTAR", 160, 160, Pal.A(Pal.White, 200));
     }
 
@@ -304,8 +326,8 @@ public class GuitarDuel : IScreen, IPausable
         }
 
         // placar dos dois guitarristas
-        Art.Portrait(c, Cast.Tucao, 18, 34, 2, rivalTalk > 0);
-        c.Text("TUCAO", 18, 20, Pal.Orange, 1, true);
+        Art.Portrait(c, rival, 18, 34, 2, rivalTalk > 0);
+        c.Text(rival.name.Split(' ')[0].ToUpperInvariant(), 18, 20, Pal.Orange, 1, true);
         c.Text(rivalScore.ToString(), 18, 120, Pal.Orange, 2, true);
         if (rivalCombo >= 8) c.Text("X" + Mult(rivalCombo), 18, 136, Pal.Orange);
         Art.Portrait(c, Cast.Acostinho, 254, 34, 2, laneFlash[0] > 0 || laneFlash[1] > 0 || laneFlash[2] > 0 || laneFlash[3] > 0, false, true);
@@ -324,11 +346,11 @@ public class GuitarDuel : IScreen, IPausable
     {
         c.Darken(0, 0, 320, 180, 140);
         c.Box(70, 46, 180, 86, Pal.Navy, won ? Pal.Gold : Pal.Red);
-        c.TextCenter(won ? "VOCE VENCEU!" : "TUCAO VENCEU", 160, 54, won ? Pal.Gold : Pal.White, 2);
-        c.TextCenter("VOCE " + score + "  X  " + rivalScore + " TUCAO", 160, 74, Pal.White);
+        c.TextCenter(won ? "VOCE VENCEU!" : rival.name.Split(' ')[0].ToUpperInvariant() + " VENCEU", 160, 54, won ? Pal.Gold : Pal.White, 2);
+        c.TextCenter("VOCE " + score + "  X  " + rivalScore + " " + rival.name.Split(' ')[0].ToUpperInvariant(), 160, 74, Pal.White);
         c.TextCenter("ACERTOS " + hits + "   ERROS " + misses, 160, 84, Pal.Gray);
         if (reward != null) c.TextCenter(reward, 160, 96, Pal.Lime);
-        else if (!won) c.TextCenter("\"ISSO E TALENTO, CUNHADO. NAO SE APRENDE.\"", 160, 96, Pal.Orange);
+        else if (!won) c.TextCenter(loseLine, 160, 96, Pal.Orange);
         if (t > 1f) c.TextCenter("ENTER: OUTRA MUSICA    Q: SAIR", 160, 116, Pal.A(Pal.White, 220));
     }
 }

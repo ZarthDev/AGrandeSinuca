@@ -154,11 +154,11 @@ public class Interior : IScreen, IPausable
         int bob = n.task != Task.None && (int)(t * 3 + x) % 2 == 0 ? 1 : 0;
         bool facesAway = n.task == Task.Tv;
         Overworld.Walker(c, n.face, x, y + bob, facesAway ? 1 : 0, 0);
-        DrawTask(c, n.task, x, y - 22 + bob);
+        DrawTask(c, n.task, x, y - 22 + bob, t);
     }
 
     /// <summary>Objeto animado na mão do personagem, mostrando o que ele está fazendo.</summary>
-    void DrawTask(PixelCanvas c, Task task, int x, int y)
+    public static void DrawTask(PixelCanvas c, Task task, int x, int y, float t)
     {
         float s = Mathf.Sin(t * 6);
         switch (task)

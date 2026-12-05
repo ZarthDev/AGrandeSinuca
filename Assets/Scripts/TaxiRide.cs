@@ -30,18 +30,8 @@ public class TaxiRide : IScreen, IPausable
     bool finished;
     string msg; float msgTime;
 
-    // missão Acapulco: um passageiro só, distância longa, poucas batidas permitidas
-    const float AcapulcoDistance = 9000f;
-    const int AcapulcoMaxHits = 5;
-    static readonly string[] MadrugaLines =
-    {
-        "MADRUGA: SO MAIS UM POUQUINHO, TAXISTA!",
-        "MADRUGA: ISSO E QUE E VIDA. VENTO NA CARA!",
-        "MADRUGA: SE APARECER COBRADOR, ACELERA!",
-        "MADRUGA: OLHA O BURACO! OLHA O BURACO!",
-        "MADRUGA: JA DA PRA SENTIR O CHEIRO DO MAR?",
-    };
     readonly System.Action<bool> onMission;
+    readonly TaxiMission mission;
     bool missionOk;
     float lineTimer = 4f;
 
@@ -53,13 +43,14 @@ public class TaxiRide : IScreen, IPausable
         Game.I.Music.SetMood(0.6f, true);
     }
 
-    /// <summary>Corrida especial até Acapulco com o Seu Madruga. onMission recebe se ele chegou.</summary>
-    public TaxiRide(System.Action<bool> onMission)
+    /// <summary>Corrida especial de missão (Acapulco, estúdio...). onMission recebe se o passageiro chegou.</summary>
+    public TaxiRide(TaxiMission mission, System.Action<bool> onMission)
     {
+        this.mission = mission;
         this.onMission = onMission;
-        passenger = Cast.Madruga;
-        rideLeft = AcapulcoDistance;
-        timeLeft = 80f;
+        passenger = mission.passenger;
+        rideLeft = mission.distance;
+        timeLeft = mission.time;
         Game.I.Music.SetMood(0.6f, true);
     }
 
@@ -131,7 +122,7 @@ public class TaxiRide : IScreen, IPausable
         {
             rideLeft -= speed * dt;
             lineTimer -= dt;
-            if (lineTimer <= 0) { lineTimer = Random.Range(5f, 8f); Say(MadrugaLines[Random.Range(0, MadrugaLines.Length)], Pal.Cyan); }
+            if (lineTimer <= 0) { lineTimer = Random.Range(5f, 8f); Say(mission.lines[Random.Range(0, mission.lines.Length)], Pal.Cyan); }
             if (rideLeft <= 0) { missionOk = true; finished = true; t = 0; Game.I.Sfx.Play(Game.I.Sfx.win); }
             return;
         }
@@ -164,9 +155,9 @@ public class TaxiRide : IScreen, IPausable
         speed = 20;
         if (Mission)
         {
-            Say("MADRUGA: AI, MINHA COLUNA! (" + hits + "/" + AcapulcoMaxHits + ")", Pal.Red);
+            Say(mission.crashLine + " (" + hits + "/" + mission.maxHits + ")", Pal.Red);
             Game.I.Sfx.Play(Game.I.Sfx.miss);
-            if (hits >= AcapulcoMaxHits) { finished = true; t = 0; Game.I.Sfx.Play(Game.I.Sfx.lose); }
+            if (hits >= mission.maxHits) { finished = true; t = 0; Game.I.Sfx.Play(Game.I.Sfx.lose); }
             return;
         }
         int loss = Mathf.Min(passenger != null ? 5 : 3, Game.I.TaxiCash);
@@ -252,15 +243,15 @@ public class TaxiRide : IScreen, IPausable
 
     void DrawMissionHud(PixelCanvas c)
     {
-        float progress = 1f - Mathf.Clamp01(rideLeft / AcapulcoDistance);
+        float progress = 1f - Mathf.Clamp01(rideLeft / mission.distance);
         c.Rect(0, 0, 320, 16, Pal.A(Pal.Black, 210));
-        c.Text("RUMO A ACAPULCO", 4, 5, Pal.Yellow, 1, true);
+        c.Text("RUMO A " + mission.destination, 4, 5, Pal.Yellow, 1, true);
         c.Text("TEMPO " + Mathf.CeilToInt(Mathf.Max(0, timeLeft)), 90, 5, Pal.White, 1, true);
-        c.Text("BATIDAS " + hits + "/" + AcapulcoMaxHits, 150, 5, hits >= 3 ? Pal.Red : Pal.White, 1, true);
+        c.Text("BATIDAS " + hits + "/" + mission.maxHits, 150, 5, hits >= mission.maxHits - 2 ? Pal.Red : Pal.White, 1, true);
         c.Box(4, 20, 200, 10, Pal.Black, Pal.DarkGray);
         c.Rect(6, 22, (int)(196 * progress), 6, Pal.Cyan);
-        c.Text("ACAPULCO", 210, 22, Pal.Cyan, 1, true);
-        Art.Portrait(c, Cast.Madruga, 270, 18, 1, msgTime > 0 && (int)(t * 8) % 2 == 0);
+        c.Text(mission.destination, 210, 22, Pal.Cyan, 1, true);
+        Art.Portrait(c, mission.passenger, 270, 18, 1, msgTime > 0 && (int)(t * 8) % 2 == 0);
         if (msgTime > 0) c.TextCenter(msg, 160, 40, msgColor, 1, true);
         if (t < 4 && !finished) c.TextCenter("W/S: FAIXA   A/D: FREIA/ACELERA   NAO BATA O TAXI!", 160, 52, Pal.White, 1);
         if (!finished) return;
@@ -268,33 +259,20 @@ public class TaxiRide : IScreen, IPausable
         c.Darken(0, 0, 320, 180, 120);
         if (missionOk)
         {
-            DrawBeach(c);
+            mission.drawArrival(c, t);
+            Art.Portrait(c, mission.passenger, 132, 104, 2, (int)(t * 3) % 2 == 0);
             c.Box(60, 34, 200, 46, Pal.Navy, Pal.Gold);
-            c.TextCenter("ACAPULCO!", 160, 40, Pal.Gold, 2);
-            c.TextCenter("O SEU MADRUGA CHEGOU AO PARAISO", 160, 58, Pal.White);
-            c.TextCenter("(SEM PAGAR A CORRIDA, CLARO)", 160, 67, Pal.Gray);
+            c.TextCenter(mission.destination + "!", 160, 40, Pal.Gold, 2);
+            c.TextCenter(mission.successLine, 160, 58, Pal.White);
+            c.TextCenter(mission.successSub, 160, 67, Pal.Gray);
         }
         else
         {
             c.Box(60, 50, 200, 50, Pal.Navy, Pal.Red);
-            c.TextCenter("MADRUGA DESISTIU", 160, 58, Pal.Red, 2);
-            c.TextCenter(hits >= AcapulcoMaxHits ? "BATIDA DEMAIS. ELE DESCEU NO MEIO DO CAMINHO." : "DEMOROU DEMAIS. ELE FOI DE ONIBUS.", 160, 78, Pal.White);
+            c.TextCenter(mission.failTitle, 160, 58, Pal.Red, 2);
+            c.TextCenter(hits >= mission.maxHits ? "BATIDA DEMAIS. DESCEU NO MEIO DO CAMINHO." : "DEMOROU DEMAIS. FOI DE ONIBUS.", 160, 78, Pal.White);
         }
         if (t > 1f && ((int)(t * 2)) % 2 == 0) c.TextCenter("CLIQUE PARA CONTINUAR", 160, 166, Pal.White, 1);
-    }
-
-    /// <summary>Praia de Acapulco ao pôr do sol: mar, areia, coqueiro e o Madruga de rede.</summary>
-    void DrawBeach(PixelCanvas c)
-    {
-        c.VGradient(0, 0, 320, 110, new Color32(250, 140, 90, 255), new Color32(250, 210, 120, 255));
-        c.Circle(240, 96, 18, new Color32(255, 230, 150, 255));
-        c.Rect(0, 100, 320, 40, new Color32(40, 130, 190, 255));
-        for (int k = 0; k < 12; k++) c.Rect((int)Mathf.Repeat(k * 37 + t * 12, 330) - 10, 108 + (k % 4) * 8, 14, 1, Pal.A(Pal.White, 160));
-        c.Rect(0, 140, 320, 40, new Color32(236, 210, 150, 255));
-        c.Rect(48, 96, 5, 50, Pal.WoodDark);
-        for (int k = 0; k < 5; k++) c.Line(50, 96, 50 + Mathf.Cos(k * 1.3f) * 26, 100 + Mathf.Sin(k * 1.3f) * 8 + 4, new Color32(40, 140, 60, 255));
-        c.Line(53, 132, 110, 134, Pal.Cream); c.Line(53, 136, 110, 134, Pal.Cream);
-        Art.Portrait(c, Cast.Madruga, 132, 104, 2, (int)(t * 3) % 2 == 0);
     }
 
     void DrawCar(PixelCanvas c, Car car)
@@ -322,4 +300,49 @@ public class TaxiRide : IScreen, IPausable
                 break;
         }
     }
+}
+
+/// <summary>Corrida especial de missão: passageiro, destino, falas no caminho e a cena de chegada.</summary>
+public class TaxiMission
+{
+    public Face passenger;
+    public string destination, crashLine, successLine, successSub, failTitle;
+    public string[] lines;
+    public float distance = 9000f, time = 80f;
+    public int maxHits = 5;
+    public System.Action<PixelCanvas, float> drawArrival;
+
+    public static TaxiMission Acapulco => new TaxiMission
+    {
+        passenger = Cast.Madruga, destination = "ACAPULCO",
+        lines = new[]
+        {
+            "MADRUGA: SO MAIS UM POUQUINHO, TAXISTA!",
+            "MADRUGA: ISSO E QUE E VIDA. VENTO NA CARA!",
+            "MADRUGA: SE APARECER COBRADOR, ACELERA!",
+            "MADRUGA: OLHA O BURACO! OLHA O BURACO!",
+            "MADRUGA: JA DA PRA SENTIR O CHEIRO DO MAR?",
+        },
+        crashLine = "MADRUGA: AI, MINHA COLUNA!",
+        successLine = "O SEU MADRUGA CHEGOU AO PARAISO", successSub = "(SEM PAGAR A CORRIDA, CLARO)",
+        failTitle = "MADRUGA DESISTIU",
+        drawArrival = CopaArt.Acapulco,
+    };
+
+    public static TaxiMission Estudio => new TaxiMission
+    {
+        passenger = Cast.Chorao, destination = "ESTUDIO", distance = 10000f, time = 75f, maxHits = 4,
+        lines = new[]
+        {
+            "CHORAO: ACELERA, TAXISTA! A BANDA TA ESPERANDO!",
+            "CHORAO: ESSA CURVA DAVA UMA MANOBRA DE SKATE...",
+            "CHORAO: TO COM UMA LETRA NOVA NA CABECA.",
+            "CHORAO: SEGURA O TAXI QUE A INSPIRACAO NAO ESPERA!",
+            "CHORAO: CHEGANDO LA, A PRIMEIRA E POR SUA CONTA.",
+        },
+        crashLine = "CHORAO: CUIDADO COM O SHAPE NO PORTA-MALAS!",
+        successLine = "O CHORAO CHEGOU A TEMPO DO ENSAIO", successSub = "(E AINDA TE CHAMOU PRA OUVIR)",
+        failTitle = "PERDEU O ENSAIO",
+        drawArrival = CopaArt.StudioArrival,
+    };
 }
