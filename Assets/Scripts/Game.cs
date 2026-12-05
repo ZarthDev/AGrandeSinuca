@@ -112,6 +112,7 @@ public class Game : MonoBehaviour
         LoadWallet();
         GoToMenu();
         AutoTest.TryStart(this);
+        Trailer.TryStart(this);
     }
 
     // ---------------- Fluxo da campanha ----------------

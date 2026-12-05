@@ -308,8 +308,24 @@ public class SambaSynth : MonoBehaviour
         return noise;
     }
 
+    /// <summary>Gravação do trailer: o áudio para de tocar em tempo real e só sai por RenderOffline, quadro a quadro.</summary>
+    public bool Offline { get; set; }
+    bool rendering;
+
+    public int SampleRate => sampleRate;
+
+    /// <summary>Preenche data (estéreo intercalado) com a música, em sincronia com o tempo do jogo.</summary>
+    public void RenderOffline(float[] data)
+    {
+        System.Array.Clear(data, 0, data.Length);
+        rendering = true;
+        OnAudioFilterRead(data, 2);
+        rendering = false;
+    }
+
     void OnAudioFilterRead(float[] data, int channels)
     {
+        if (Offline && !rendering) return;
         if (sampleRate == 0 || current == null) return;
         float invSr = 1f / sampleRate;
         const float TwoPi = Mathf.PI * 2f;
