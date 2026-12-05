@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black, Beach, Stadium, Studio }
+public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black, Beach, Stadium, Studio, Vegas, Casino, Arena, Batcave }
 
 /// <summary>Uma fala: cenário, quem está à esquerda e à direita, e quem fala.</summary>
 public class Beat
@@ -145,6 +145,10 @@ public class Cutscene : IScreen
             case Bg.Beach: CopaArt.Beach(c, t); break;
             case Bg.Stadium: CopaArt.Stadium(c, t); break;
             case Bg.Studio: CopaArt.Studio(c, t); break;
+            case Bg.Vegas: VegasArt.Strip(c, t); break;
+            case Bg.Casino: VegasArt.Casino(c, t); break;
+            case Bg.Arena: VegasArt.Arena(c, t); break;
+            case Bg.Batcave: VegasArt.Batcave(c, t); break;
             default: c.Clear(Pal.Black); break;
         }
         if (b.taxi) Art.Taxi(c, 138, 100, t);
@@ -356,7 +360,11 @@ public static class Story
         new Beat(Bg.Beach, A, Cast.Bebela, Cast.Bebela, "CAMPEAO ESTADUAL! Amor, voce e o maior taxista-atleta do Rio de Janeiro!"),
         new Beat(Bg.Beach, A, Cast.Nene, Cast.Nene, "Meu genro na televisao! Vou contar pra rua inteira. Duas vezes."),
         new Beat(Bg.Beach, A, null, A, "E agora? Brasileiro? Mundial? Primeiro, um pastel do Beicola."),
-        new Beat(Bg.Black, null, null, null, "CAMPEAO ESTADUAL! Copacabana e o bairro continuam abertos para missoes, treino e revanches."),
+        new Beat(Bg.Beach, A, null, null, "Na saida do botequim, um envelope dourado com cheiro de perfume caro e uma carta de baralho: um CORINGA."),
+        new Beat(Bg.Beach, A, null, null, "'CAMPEONATO INTERNACIONAL DE SINUCA - LAS VEGAS. PREMIO: UMA PORSCHE MACAN ZERO. PATROCINIO: J. CORP.'"),
+        new Beat(Bg.Beach, A, Cast.Bebela, Cast.Bebela, "LAS VEGAS?! Amor, cassino, show, neon... e uma Porsche! Eu ja vou fazer a mala!"),
+        new Beat(Bg.Beach, A, null, A, "Taxista internacional. Quem diria. A van do aeroporto sai do fim da orla."),
+        new Beat(Bg.Black, null, null, null, "CAMPEAO ESTADUAL! Pegue a VAN DO AEROPORTO (perto do Maracana) para Las Vegas. O bairro e Copacabana continuam abertos."),
     };
 
     public static List<Beat> KratosAparece => new List<Beat>
@@ -365,5 +373,86 @@ public static class Story
         new Beat(Bg.Bar, A, Cast.Kratos, Cast.Kratos, "Vi voce derrotar a ave e a criatura. Garoto... voce luta com um bastao de madeira. Me ensine."),
         new Beat(Bg.Bar, A, Cast.Kratos, A, "Bastao nao, chefe: TACO. E aqui no bairro a gente resolve tudo na sinuca."),
         new Beat(Bg.Bar, A, Cast.Kratos, Cast.Kratos, "Entao que seja. Nos encontraremos na orla."),
+    };
+
+    // ---------------- Las Vegas ----------------
+
+    public static List<Beat> ChegadaVegas => new List<Beat>
+    {
+        new Beat(Bg.Vegas, A, null, null, "LAS VEGAS. Onze horas de voo, tres pasteis contrabandeados na mala e um taxista com os olhos brilhando."),
+        new Beat(Bg.Vegas, A, Cast.Bebela, Cast.Bebela, "Amor, olha esse neon! Parece o bar do Beicola, so que com mais dinheiro."),
+        new Beat(Bg.Vegas, A, Cast.Rey, Cast.Rey, "Welcome, my friend! Doctor Rey, cirurgiao das estrelas e jogador de sinuca nas horas vagas. Voce e o taxista brasileiro?"),
+        new Beat(Bg.Vegas, A, Cast.Rey, A, "Sou eu. Vim buscar a Porsche. E, se sobrar tempo, conhecer o cassino."),
+        new Beat(Bg.Vegas, A, Cast.Rey, Cast.Rey, "O torneio e na MEGA ARENA. Mas cuidado: o dono do patrocinio e... diferente. Ninguem nunca viu o rosto dele sem maquiagem."),
+        new Beat(Bg.Black, null, null, null, "NOVO MUNDO: LAS VEGAS! Arena (campeonato), cassino, palco de rap, salao do Superman e o ponto de taxi."),
+    };
+
+    public static List<Beat> IntlBefore(int i)
+    {
+        var r = Game.Internacional[i].rival;
+        var line = i == 0 ? new Beat(Bg.Arena, A, r, r, "(Respiracao pesada) Eu sou o seu adversario. O meu taco... e um sabre de luz. Junte-se ao lado sombrio da sinuca.")
+            : i == 1 ? new Beat(Bg.Arena, A, r, r, "Na semi, taxista, eu opero a mesa com precisao de bisturi. Depois te dou um desconto na harmonizacao facial.")
+            : new Beat(Bg.Arena, A, r, r, "Ha ha ha! Finalmente o taxista! Sabe por que eu patrocino sinuca? Porque e tudo... uma questao de ANGULO. HA HA HA!");
+        return new List<Beat>
+        {
+            new Beat(Bg.Arena, A, r, null, "MEGA ARENA - " + Game.Internacional[i].title),
+            line,
+            new Beat(Bg.Arena, A, r, A, i == 0 ? "Lado sombrio eu ja conheco: e o bairro sem pastel. Bora jogar." : i == 1 ? "Nao precisa, doutor. Meu rosto e patrimonio do suburbio." : "Eu so vim pela Porsche, palhaco. Bora jogar."),
+        };
+    }
+
+    public static List<Beat> IntlAfter(int i)
+    {
+        var r = Game.Internacional[i].rival;
+        return new List<Beat>
+        {
+            new Beat(Bg.Arena, A, r, r, i == 0 ? "Impressionante. A Forca e intensa neste taxista. Fique com o meu sabre... voce o mereceu." : "Voce tem maos de cirurgiao, taxista. Se cansar do taxi, tem vaga na minha clinica."),
+            new Beat(Bg.Vegas, A, null, A, "Mais uma! Premio na caixinha: R$ " + Game.Internacional[i].prize + "."),
+        };
+    }
+
+    public static List<Beat> IntlDefeat(int i) => new List<Beat>
+    {
+        new Beat(Bg.Arena, A, Game.Internacional[i].rival, Game.Internacional[i].rival, i == 2 ? "HA HA HA! A Porsche fica comigo. Volte quando aprender a rir de si mesmo!" : "Treine mais, taxista. A arena estara aqui."),
+        new Beat(Bg.Vegas, A, null, A, "Perdi uma, nao a guerra. Volto na arena quando estiver pronto."),
+    };
+
+    /// <summary>A final é interrompida: o Batman invade a arena quando só falta a 8.</summary>
+    public static List<Beat> BatmanInvade => new List<Beat>
+    {
+        new Beat(Bg.Arena, A, Cast.Coringa, null, "So falta a bola 8. A arena prende a respiracao. De repente, as luzes se apagam."),
+        new Beat(Bg.Arena, A, Cast.Batman, null, "Um morcego gigante surge no telao. Uma capa preta desce do teto e cai em cima da mesa."),
+        new Beat(Bg.Arena, A, Cast.Batman, Cast.Batman, "A partida acabou, Coringa."),
+        new Beat(Bg.Arena, Cast.Batman, Cast.Coringa, Cast.Coringa, "Morcegao! Logo agora que eu ia perder com estilo? Ha ha... ha?"),
+        new Beat(Bg.Arena, Cast.Batman, Cast.Coringa, Cast.Batman, "A J. Corp nao patrocina sinuca. Ela lava dinheiro. E o dinheiro vem de um lugar que voce conhece bem, taxista."),
+        new Beat(Bg.Arena, A, Cast.Batman, A, "De onde? Do jogo do bicho? Da Kombi do Paulao?"),
+        new Beat(Bg.Arena, A, Cast.Batman, Cast.Batman, "Dos pasteis. O superfaturamento dos pasteis do seu bairro. Era ele o tempo todo."),
+        new Beat(Bg.Arena, A, Cast.Coringa, Cast.Coringa, "Ha ha ha! Um pastel de vento por quinze reais, vezes um bairro inteiro, vezes trinta anos! E ninguem desconfia de quem joga sinuca!"),
+        new Beat(Bg.Arena, A, Cast.Coringa, A, "Entao foi voce! O Beicola jurava que era a inflacao do oleo!"),
+        new Beat(Bg.Arena, Cast.Batman, Cast.Coringa, Cast.Coringa, "Pode me levar, morcego. Mas a piada... a piada fica. HA HA HA!"),
+        new Beat(Bg.Arena, A, Cast.Batman, null, "O Coringa e levado algemado. O torneio e anulado: a Porsche era comprada com dinheiro de pastel. Vai para leilao beneficente."),
+        new Beat(Bg.Arena, A, Cast.Batman, Cast.Batman, "Sem voce chegando a final, ele nunca teria aparecido em publico. Gotham agradece, taxista. E o Rio tambem."),
+        new Beat(Bg.Arena, A, Cast.Batman, Cast.Batman, "Fiquei sabendo que voce perdeu a Porsche. Tenho um carro reserva. Ele faz curva bem e nao paga pedagio."),
+        new Beat(Bg.Arena, A, Cast.Batman, null, "VOCE GANHOU O BATMOVEL! (Troque entre taxi e Batmovel na GARAGEM do Strip.)"),
+        new Beat(Bg.Arena, A, Cast.Batman, Cast.Batman, "Agora venha comigo. Quero te mostrar um lugar. E dizem que voce joga bem."),
+    };
+
+    public static List<Beat> Batcaverna => new List<Beat>
+    {
+        new Beat(Bg.Batcave, A, Cast.Batman, null, "BATCAVERNA. Morcegos, um computador do tamanho de uma Kombi e, no meio de tudo... uma mesa de sinuca."),
+        new Beat(Bg.Batcave, A, Cast.Batman, A, "O senhor tem uma mesa de sinuca no esconderijo secreto?!"),
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Sinuca e geometria, paciencia e leitura do adversario. E o melhor treino de detetive que existe."),
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Uma partida. Sem premio, sem aposta. So pela honra."),
+        new Beat(Bg.Batcave, A, Cast.Batman, A, "Valendo um pastel. Honesto, sem superfaturamento."),
+    };
+
+    public static List<Beat> FimDeJogo(bool won) => new List<Beat>
+    {
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, won ? "Voce venceu o Batman na Batcaverna. Isso nao vai sair no jornal." : "Boa partida. Volte quando quiser revanche: a Batcaverna estara aqui."),
+        new Beat(Bg.Batcave, A, Cast.Batman, A, "Sabe, Batman, eu comecei no suburbio, rodando de taxi pra comprar pastel. E olha onde eu vim parar."),
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Nao importa de onde voce vem. Importa o que voce faz quando a bola 8 esta na mesa."),
+        new Beat(Bg.House, A, Cast.Nene, Cast.Nene, "No bairro, a noticia corre: os pasteis voltaram ao preco justo. A dona Nene chora de alegria."),
+        new Beat(Bg.Pastelaria, A, Cast.Beicola, Cast.Beicola, "PASTEL A TRES REAIS! Por conta do Acostinho, o taxista que derrubou o Coringa!"),
+        new Beat(Bg.Black, null, null, null, "FIM. Obrigado por jogar! O mundo continua aberto: revanches no Torneio dos Campeoes, missoes, cassino e o Batmovel te esperam."),
     };
 }

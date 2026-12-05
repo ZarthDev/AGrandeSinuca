@@ -51,6 +51,7 @@ public class Overworld : IScreen, IPausable
 
     public Overworld(int stage)
     {
+        Art.World = 0;
         this.stage = stage;
         BuildWorld();
     }
@@ -1117,7 +1118,7 @@ public class Overworld : IScreen, IPausable
         bool blink = Mathf.Repeat(now, 3.4f) < 0.12f;
 
         var outline = new Color32(24, 14, 22, 255);
-        var pants = f == Cast.Acostinho ? Outfits.Current.pants : f.shirt.r + f.shirt.g + f.shirt.b < 120 ? new Color32(30, 30, 36, 255) : new Color32(46, 56, 104, 255);
+        var pants = f == Cast.Acostinho ? Outfits.Current.pants : f.pants.HasValue ? f.pants.Value : f.shirt.r + f.shirt.g + f.shirt.b < 120 ? new Color32(30, 30, 36, 255) : new Color32(46, 56, 104, 255);
         var shirtLight = Color32.Lerp(f.shirt, Pal.White, 0.25f);
         var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.35f);
         var skinDark = Color32.Lerp(f.skin, Pal.Black, 0.28f);
@@ -1280,9 +1281,11 @@ public class Overworld : IScreen, IPausable
             c.Rect(x + 2, legY, 10, 4, f.shirt);
         }
         else if (f == Cast.Beicola)
-        {   // beiçola que dá nome, papada, avental e chapéu de pasteleiro
-            if (!side) { c.Rect(x + 5 + ex, eyeY + 3, 4, 2, new Color32(200, 80, 90, 255)); c.Rect(x + 5 + ex, eyeY + 4, 4, 1, new Color32(160, 50, 60, 255)); c.Rect(x + 4, headY + 9, 6, 1, f.skin); }
-            c.Rect(x + 3, headY - 3, 8, 3, Pal.White); c.Rect(x + 2, headY - 1, 10, 1, new Color32(220, 220, 220, 255));
+        {   // cabelo tigelinha escuro com franja, óculos redondos grandes, jaqueta safári bege e camiseta branca
+            c.Rect(x + 2, headY - 2, 10, 4, f.hair); c.Rect(x + 2, headY + 2, 2, 4, f.hair); c.Rect(x + 10, headY + 2, 2, 4, f.hair);
+            if (!side) { c.Rect(x + 3 + ex, eyeY - 1, 3, 3, Pal.Black); c.Rect(x + 8 + ex, eyeY - 1, 3, 3, Pal.Black); c.Set(x + 4 + ex, eyeY, new Color32(200, 220, 240, 255)); c.Set(x + 9 + ex, eyeY, new Color32(200, 220, 240, 255)); c.Set(x + 6 + ex, eyeY, Pal.Black); c.Set(x + 7 + ex, eyeY, Pal.Black); }
+            if (!side) { c.Rect(x + 5 + ex, eyeY + 3, 4, 1, Pal.White); c.Set(x + 4 + ex, eyeY + 3, new Color32(150, 50, 60, 255)); c.Set(x + 9 + ex, eyeY + 3, new Color32(150, 50, 60, 255)); }
+            if (front) { c.Rect(x + 6, torsoY, 2, 4, Pal.White); c.Rect(x + 3, torsoY + 4, 3, 2, Color32.Lerp(f.shirt, Pal.Black, 0.2f)); c.Rect(x + 8, torsoY + 4, 3, 2, Color32.Lerp(f.shirt, Pal.Black, 0.2f)); c.Set(x + 4, torsoY + 4, Pal.Gold); c.Set(x + 9, torsoY + 4, Pal.Gold); }
         }
         else if (f == Cast.Tucao)
         {   // cabelo bagunçado, barba rala, camiseta de banda e a guitarra nas costas
@@ -1304,6 +1307,64 @@ public class Overworld : IScreen, IPausable
             c.Rect(x + 2, headY + 1, 2, 5, f.hair); c.Rect(x + 10, headY + 1, 2, 5, f.hair);
             if (!side) c.Rect(x + 4 + ex, eyeY + 3, 6, 1, f.hair);
             if (front) { c.Rect(x + 5, torsoY, 4, 1, new Color32(200, 30, 40, 255)); c.Set(x + 6, torsoY + 1, Pal.White); c.Set(x + 7, torsoY + 1, Pal.White); }
+        }
+        else if (f == Cast.Vader)
+        {   // capacete preto brilhante, grade da boca, capa e painel de luzes no peito
+            var helm = new Color32(16, 16, 20, 255);
+            c.Rect(x + 1, headY - 2, 12, 9, helm); c.Rect(x, headY + 5, 14, 3, helm);
+            c.Rect(x + 4, headY - 1, 2, 3, new Color32(90, 90, 110, 255));
+            if (!side) { c.Rect(x + 4 + ex, eyeY, 2, 2, new Color32(60, 60, 70, 255)); c.Rect(x + 8 + ex, eyeY, 2, 2, new Color32(60, 60, 70, 255)); c.Rect(x + 5 + ex, eyeY + 3, 4, 3, new Color32(70, 70, 80, 255)); for (int k = 0; k < 2; k++) c.Rect(x + 6 + ex + k * 2, eyeY + 3, 1, 3, Pal.Black); }
+            c.Rect(x - 1, torsoY, 2, legY - torsoY + 3, helm); c.Rect(x + 13, torsoY, 2, legY - torsoY + 3, helm);
+            if (front) { c.Rect(x + 5, torsoY + 3, 4, 3, new Color32(60, 60, 70, 255)); c.Set(x + 5, torsoY + 4, Pal.Red); c.Set(x + 7, torsoY + 4, Pal.Green); c.Set(x + 6, torsoY + 5, new Color32(80, 140, 255, 255)); c.Rect(x + 3, legY - 2, 8, 1, new Color32(120, 120, 130, 255)); }
+        }
+        else if (f == Cast.Batman)
+        {   // capuz com orelhas, máscara até o nariz, símbolo amarelo, cinto de utilidades e capa
+            var cowl = new Color32(36, 36, 42, 255);
+            c.Rect(x + 3, headY - 1, 8, 6, cowl); c.Rect(x + 3, headY - 4, 1, 3, cowl); c.Rect(x + 9, headY - 4, 1, 3, cowl);
+            c.Rect(x + 3, headY + 2, 1, 6, cowl); c.Rect(x + 10, headY + 2, 1, 6, cowl);
+            if (!side) { c.Set(x + 5 + ex, eyeY, Pal.White); c.Set(x + 8 + ex, eyeY, Pal.White); c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(120, 60, 60, 255)); }
+            c.Rect(x - 1, torsoY, 2, legY - torsoY + 4, new Color32(20, 20, 26, 255)); c.Rect(x + 13, torsoY, 2, legY - torsoY + 4, new Color32(20, 20, 26, 255));
+            if (front) { c.Rect(x + 4, torsoY + 2, 6, 3, Pal.Gold); c.Rect(x + 5, torsoY + 3, 4, 1, Pal.Black); c.Set(x + 4, torsoY + 3, Pal.Black); c.Set(x + 9, torsoY + 3, Pal.Black); }
+            c.Rect(x + 2, legY - 2, 10, 2, Pal.Gold);
+        }
+        else if (f == Cast.Coringa)
+        {   // cabelo verde desgrenhado, olhos borrados de preto, sorriso vermelho, terno roxo e colete verde
+            for (int k = 0; k < 5; k++) c.Rect(x + 2 + k * 2, headY - 2 - k % 2, 2, 3, f.hair);
+            c.Rect(x + 1, headY + 1, 2, 6, f.hair); c.Rect(x + 11, headY + 1, 2, 6, f.hair);
+            if (!side) { c.Rect(x + 4 + ex, eyeY - 1, 2, 3, Pal.Black); c.Rect(x + 8 + ex, eyeY - 1, 2, 3, Pal.Black); c.Set(x + 5 + ex, eyeY, Pal.White); c.Set(x + 8 + ex, eyeY, Pal.White);
+                c.Rect(x + 4 + ex, eyeY + 3, 6, 1, new Color32(200, 30, 40, 255)); c.Set(x + 3 + ex, eyeY + 2, new Color32(200, 30, 40, 255)); c.Set(x + 10 + ex, eyeY + 2, new Color32(200, 30, 40, 255)); }
+            if (front) { c.Rect(x + 4, torsoY, 6, legY - torsoY - 1, new Color32(60, 120, 50, 255)); c.Rect(x + 6, torsoY, 2, 4, new Color32(120, 140, 200, 255)); }
+        }
+        else if (f == Cast.Superman)
+        {   // cachinho na testa, capa vermelha, S no peito, cinto amarelo e botas vermelhas
+            c.Set(x + 6, headY + 1, f.hair); c.Set(x + 7, headY + 2, f.hair);
+            var red = new Color32(200, 30, 40, 255);
+            c.Rect(x - 1, torsoY, 2, legY - torsoY + 5, red); c.Rect(x + 13, torsoY, 2, legY - torsoY + 5, red);
+            if (dir == 1) c.Rect(x + 1, torsoY, 12, legY - torsoY + 6, red);
+            if (front) { c.Rect(x + 4, torsoY + 1, 6, 4, red); c.Rect(x + 5, torsoY + 2, 4, 2, Pal.Gold); c.Rect(x + 6, torsoY + 2, 2, 1, red); c.Rect(x + 5, torsoY + 3, 2, 1, red); }
+            c.Rect(x + 2, legY - 1, 10, 1, Pal.Gold);
+            c.Rect(x + 2, py - 5, 10, 2, red);
+        }
+        else if (f == Cast.Flash)
+        {   // capuz vermelho com raios dourados nas orelhas, rosto à mostra, raio no peito, botas douradas
+            c.Rect(x + 3, headY - 1, 8, 4, f.shirt); c.Rect(x + 3, headY + 3, 1, 5, f.shirt); c.Rect(x + 10, headY + 3, 1, 5, f.shirt);
+            c.Rect(x + 4, eyeY - 1, 6, 1, f.shirt);
+            c.Rect(x + 1, headY + 3, 2, 2, Pal.Gold); c.Rect(x + 11, headY + 3, 2, 2, Pal.Gold); c.Set(x, headY + 2, Pal.Gold); c.Set(x + 13, headY + 2, Pal.Gold);
+            if (front) { c.Circle(x + 7, torsoY + 3, 2.5f, new Color32(240, 230, 200, 255)); c.Set(x + 7, torsoY + 2, Pal.Gold); c.Set(x + 6, torsoY + 3, Pal.Gold); c.Set(x + 7, torsoY + 4, Pal.Gold); }
+            c.Rect(x + 2, py - 5, 10, 2, Pal.Gold);
+        }
+        else if (f == Cast.Sabotage)
+        {   // dreads espetados, óculos espelhados amarelos, camisa branca aberta no peito, bigode fino
+            for (int k = 0; k < 6; k++) { c.Rect(x + 1 + k * 2, headY - 4 + k % 2, 1, 4, f.hair); }
+            c.Rect(x, headY + 1, 1, 4, f.hair); c.Rect(x + 13, headY + 1, 1, 4, f.hair);
+            if (!side) { c.Rect(x + 3 + ex, eyeY, 8, 2, new Color32(250, 220, 40, 255)); c.Set(x + 4 + ex, eyeY, new Color32(80, 200, 255, 255)); c.Set(x + 9 + ex, eyeY, new Color32(80, 200, 255, 255)); }
+            if (front) { c.Rect(x + 5, torsoY, 4, legY - torsoY - 1, f.skin); c.Rect(x + 5, torsoY + 3, 1, 4, Pal.Black); }
+        }
+        else if (f == Cast.Rey)
+        {   // franja lisa caindo de lado, bronzeado, pijama cirúrgico marrom, estetoscópio, relógio dourado
+            c.Rect(x + 2, headY - 1, 9, 3, f.hair); c.Rect(x + 7, headY + 2, 4, 1, f.hair);
+            if (!side) c.Rect(x + 5 + ex, eyeY + 3, 4, 1, Pal.White);
+            if (front) { c.Rect(x + 6, torsoY, 2, 3, f.skin); var st = new Color32(170, 170, 180, 255); c.Set(x + 4, torsoY + 1, st); c.Set(x + 4, torsoY + 2, st); c.Set(x + 4, torsoY + 3, st); c.Set(x + 9, torsoY + 1, st); c.Set(x + 9, torsoY + 2, st); c.Set(x + 9, torsoY + 4, st); c.Rect(x + 9, torsoY + 5, 2, 2, st); c.Set(x + 12, torsoY + 6, Pal.Gold); }
         }
         else if (f == Cast.Mion)
         {   // cabelo cacheado volumoso, barba cheia grisalha, camiseta preta

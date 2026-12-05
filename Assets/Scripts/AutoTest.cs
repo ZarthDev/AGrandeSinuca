@@ -16,6 +16,12 @@ public class AutoTest : MonoBehaviour
             Application.Quit();
             return;
         }
+        if (System.Array.IndexOf(args, "-preparevegas") >= 0)
+        {
+            Game.PrepareVegasSave(); // save pronto para testar Las Vegas direto
+            Application.Quit();
+            return;
+        }
         if (System.Array.IndexOf(args, "-autotest") < 0) return;
         game.Testing = true;
         var t = game.gameObject.AddComponent<AutoTest>();
@@ -102,7 +108,11 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(2f); Shot("22-estadual-paulao");
         var bola = new Football(w => { });
         Game.I.SetScreen(bola);
-        yield return new WaitForSeconds(4f); Shot("23-maracana");
+        yield return new WaitForSeconds(2.6f); Shot("23-maracana");
+        yield return new WaitForSeconds(1.2f); Shot("23b-penalti-mira");
+        bola.DebugKick();
+        yield return new WaitForSeconds(0.6f); Shot("23c-penalti-chute");
+        yield return new WaitForSeconds(3.4f); Shot("23d-penalti-goleiro");
         Game.I.SetScreen(GuitarDuel.Kurt(() => { }));
         yield return new WaitForSeconds(0.5f); Shot("24-kurt");
         var chorao = new TaxiRide(TaxiMission.Estudio, ok => { });
@@ -141,6 +151,74 @@ public class AutoTest : MonoBehaviour
         Shot("14-sala");
         Game.I.SetScreen(new Cutscene(Story.Ending, () => { }));
         yield return new WaitForSeconds(3f); Shot("7-final");
+        // ---------- Las Vegas ----------
+        Game.I.SetScreen(new PoolGame(Game.Estadual[3], -1, (w, p) => { }));
+        Art.World = 1; Game.I.SetScreen(new PoolGame(Game.Estadual[3], -1, (w, p) => { }));
+        yield return new WaitForSeconds(1.5f); Shot("30-mesa-copa");
+        var vegas = new LasVegas();
+        Game.I.SetScreen(vegas);
+        foreach (var (x, y) in new[] { (100, 170), (300, 200), (440, 180), (640, 220), (820, 170), (1150, 170) })
+        {
+            vegas.DebugMoveTo(x, y);
+            yield return new WaitForSeconds(0.6f); Shot("31-vegas-" + x);
+        }
+        Game.I.SetScreen(new Cutscene(Story.ChegadaVegas, () => { }));
+        yield return new WaitForSeconds(0.4f); Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance();
+        yield return new WaitForSeconds(2f); Shot("32-chegada-vegas");
+        var slot = new Casino(() => { });
+        Game.I.SetScreen(slot);
+        slot.DebugSpin();
+        yield return new WaitForSeconds(0.5f); Shot("33-cassino");
+        var rap = new RapBattle(w => { });
+        Game.I.SetScreen(rap);
+        yield return new WaitForSeconds(3f); Shot("34-rap-sabotage");
+        rap.DebugSkipToMine();
+        yield return new WaitForSeconds(0.5f); Shot("34b-rap-voce");
+        var flash = new TaxiRide(TaxiMission.Torre, ok => { });
+        Game.I.SetScreen(flash);
+        yield return new WaitForSeconds(2f); Shot("35-flash");
+        flash.DebugArrive();
+        yield return new WaitForSeconds(1.5f); Shot("35b-torre");
+        for (int i = 0; i < 3; i++)
+        {
+            Game.I.SetScreen(new Cutscene(Story.IntlBefore(i), () => { }));
+            yield return new WaitForSeconds(0.3f); Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance();
+            yield return new WaitForSeconds(2.2f); Shot("36-intl-" + i);
+        }
+        Art.World = 2;
+        var vader = new PoolGame(Game.Internacional[0], -1, (w, p) => { });
+        Game.I.SetScreen(vader);
+        yield return new WaitForSeconds(2f); Shot("37-mesa-vegas-vader");
+        vader.DebugCpuTurn();
+        yield return new WaitForSeconds(1.9f); Shot("37b-sabre");
+        var joker = new PoolGame(Game.Internacional[2], -1, (w, p) => { });
+        Game.I.SetScreen(joker);
+        yield return new WaitForSeconds(2f);
+        joker.DebugBatman();
+        yield return new WaitForSeconds(0.5f); Shot("38-batman-invade");
+        Game.I.SetScreen(new Cutscene(Story.BatmanInvade, () => { }));
+        yield return new WaitForSeconds(0.3f); for (int k = 0; k < 3; k++) { Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance(); yield return null; }
+        yield return new WaitForSeconds(2.5f); Shot("38b-batman-fala");
+        Game.I.SetScreen(new Cutscene(Story.Batcaverna, () => { }));
+        yield return new WaitForSeconds(2.5f); Shot("39-batcaverna");
+        Art.World = 3;
+        Game.I.SetScreen(new PoolGame(new StageInfo { title = "BATCAVERNA", rival = Cast.Batman, cpuError = 0.01f, shotClock = 18 }, -1, (w, p) => { }));
+        yield return new WaitForSeconds(2f); Shot("39b-mesa-batcaverna");
+        Game.I.SetScreen(new EndCredits(() => { }));
+        yield return new WaitForSeconds(4f); Shot("40-creditos-finais");
+        Art.Batmobile = true;
+        Game.I.SetScreen(new TaxiRide(() => { }));
+        yield return new WaitForSeconds(2f); Shot("41-batmovel");
+        Art.Batmobile = false;
+        Game.I.SetScreen(new CueShop(() => { }, 2));
+        yield return new WaitForSeconds(0.5f); Shot("42-tacos-strip");
+        Game.I.SetScreen(new CharacterSelect("QUEM VAI JOGAR?", f => { }, () => { }));
+        yield return new WaitForSeconds(0.5f); Shot("43-personagens");
+        Game.I.SetScreen(new Training());
+        yield return new WaitForSeconds(0.5f); Shot("44-treino");
+        var mm2 = new MainMenu();
+        Game.I.SetScreen(mm2);
+        yield return new WaitForSeconds(0.5f);
         Debug.Log("AUTOTEST OK");
         Application.Quit();
     }

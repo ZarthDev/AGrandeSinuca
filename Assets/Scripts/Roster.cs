@@ -31,6 +31,12 @@ public static class Roster
         (Cast.Mordecai, new Ability { name = "ZOEIRA", desc = "O ADVERSARIO ERRA 60% MAIS, DE TANTO RIR.", cpuErrorMul = 1.6f }),
         (Cast.Kratos, new Ability { name = "FURIA ESPARTANA", desc = "CACAPAS 30% MAIORES NA SUA VEZ.", pocketMul = 1.3f }),
         (Cast.Baianinho, new Ability { name = "MAO DE OURO", desc = "MIRA LONGA, FORCA E EFEITO DE MESTRE.", aimBonus = 120, powerMul = 1.15f, spinMul = 1.5f }),
+        (Cast.Vader, new Ability { name = "LADO SOMBRIO", desc = "O ADVERSARIO ERRA 40% MAIS E SUA MIRA CRESCE.", cpuErrorMul = 1.4f, aimBonus = 80 }),
+        (Cast.Rey, new Ability { name = "BISTURI", desc = "MIRA CIRURGICA: LINHA ENORME E EFEITO FINO.", aimBonus = 160, spinMul = 1.3f }),
+        (Cast.Sabotage, new Ability { name = "RIMA NO TEMPO", desc = "MAIS TEMPO E EFEITO DE SOBRA.", clockMul = 1.6f, spinMul = 1.6f }),
+        (Cast.Superman, new Ability { name = "SUPERFORCA", desc = "TACADAS 40% MAIS FORTES E CACAPAS MAIORES.", powerMul = 1.4f, pocketMul = 1.15f }),
+        (Cast.Coringa, new Ability { name = "CAOS", desc = "PODER EXTRA E O RIVAL ERRA DE TANTO RIR.", extraPower = true, cpuErrorMul = 1.3f }),
+        (Cast.Batman, new Ability { name = "CINTO DE UTILIDADES", desc = "PODER EXTRA, MIRA LONGA E 1A FALTA PERDOADA.", extraPower = true, aimBonus = 100, forgiveFoul = true }),
     };
 
     static string Key(Face f) => "unl_" + f.id;

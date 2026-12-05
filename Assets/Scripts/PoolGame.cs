@@ -31,6 +31,7 @@ public class StageInfo
     public float cpuError;   // erro de mira da CPU, em radianos
     public float shotClock;
     public int prize;
+    public bool batmanCrash; // final internacional: o Batman invade quando só falta a 8 para alguém
 }
 
 /// <summary>
@@ -616,7 +617,27 @@ public class PoolGame : IScreen, IPausable
             foulForgiven = true; ballInHand = false; // a falta foi do jogador: o rival joga sem bola na mão
             ShowBanner(ability.name + ": FALTA PERDOADA!", Pal.Cyan);
         }
+        if (BatmanCrash()) return;
         NextTurn(ballInHand, !keepTurn);
+    }
+
+    /// <summary>Na final contra o Coringa, quando só falta a 8 para alguém, o Batman encerra a partida.</summary>
+    bool BatmanCrash()
+    {
+        if (!stage.batmanCrash || playerGroup == Open) return false;
+        if (Remaining(playerGroup) > 0 && Remaining(CpuGroup) > 0) return false;
+        endReason = "O BATMAN INVADIU A MESA!";
+        ShowBanner("O BATMAN INVADIU A MESA!", Pal.Yellow);
+        Game.I.Sfx.Play(Game.I.Sfx.win);
+        Enter(State.Won);
+        return true;
+    }
+
+    public void DebugBatman()
+    {
+        playerGroup = Solids;
+        for (int n = 1; n < 8; n++) balls[n].on = false;
+        BatmanCrash();
     }
 
     /// <summary>Pastel Turbo: além da bola encaçapada, some mais uma do próprio grupo.</summary>
@@ -800,7 +821,9 @@ public class PoolGame : IScreen, IPausable
     {
         if (background == null)
         {
-            Art.BarRoom(c, 0, false);
+            if (Art.World == 3) VegasArt.Batcave(c, 0);
+            else if (Art.World == 2) VegasArt.CasinoRoom(c, 0);
+            else Art.BarRoom(c, 0, false);
             Art.Table(c, L, T, R, B, CornerPocket);
             background = c.Snapshot();
         }
@@ -890,12 +913,17 @@ public class PoolGame : IScreen, IPausable
         var s0 = Cue.p - dir * (Cue.r + pull);
         var s1 = Cue.p - dir * (Cue.r + pull + 70);
         c.Line(s0.x + 1, s0.y + 1, s1.x + 1, s1.y + 1, Pal.A(Pal.Black, 100));
-        var cueInfo = cpu ? Cues.All[0] : Cues.Equipped;
-        c.Line(s0.x, s0.y, s1.x, s1.y, cpu ? Pal.Wood : cueInfo.shaft);
+        var cueInfo = cpu ? (stage.rival == Cast.Vader ? Cues.All[Cues.Sabre] : Cues.All[0]) : Cues.Equipped;
+        bool sabre = cueInfo == Cues.All[Cues.Sabre];
+        if (sabre) { var nrm = new Vector2(-dir.y, dir.x); for (int g = -1; g <= 1; g += 2) c.Line(s0.x + nrm.x * g, s0.y + nrm.y * g, mid0(s0, s1).x + nrm.x * g, mid0(s0, s1).y + nrm.y * g, new Color32(255, 40, 40, 110)); }
+        c.Line(s0.x, s0.y, s1.x, s1.y, cpu && !sabre ? Pal.Wood : cueInfo.shaft);
+        if (sabre) c.Line(s0.x, s0.y, mid0(s0, s1).x, mid0(s0, s1).y, new Color32(255, 220, 220, 255));
         var mid = Cue.p - dir * (Cue.r + pull + 45);
         c.Line(mid.x, mid.y, s1.x, s1.y, cueInfo.butt);
         c.Line(s0.x, s0.y, s0.x - dir.x * 2, s0.y - dir.y * 2, cueInfo.tip);
     }
+
+    static Vector2 mid0(Vector2 a, Vector2 b) => Vector2.Lerp(a, b, 0.62f);
 
     struct RayHit { public Vector2 end; public Ball ball; public bool wallX; }
 

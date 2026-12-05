@@ -59,6 +59,12 @@ Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, di
 | Mordecai e Rigby | Zoeira: a CPU erra 60% mais |
 | Kratos | Fúria Espartana: caçapas 30% maiores. Liberado ao vencer Mordecai e Rigby |
 | Baianinho | Mão de Ouro: mira, força e efeito de mestre |
+| Darth Vader | Lado Sombrio: a CPU erra 40% mais e a mira cresce |
+| Doctor Rey | Bisturi: mira enorme e efeito fino |
+| Sabotage | Rima no Tempo: mais tempo e mais efeito |
+| Superman | Superforça: tacadas 40% mais fortes e caçapas maiores |
+| Coringa | Caos: poder extra e a CPU erra mais. Liberado ao terminar o jogo |
+| Batman | Cinto de Utilidades: poder extra, mira longa e 1ª falta perdoada. Liberado ao terminar o jogo |
 
 **Roupas:** compre e vista roupas no guarda-roupa da sala ou no brechó da orla.
 
@@ -69,9 +75,39 @@ Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, di
 | Duelo de guitarra com o Kurt Cobain Paulista (3 músicas) | R$ 50 por música |
 | Levar o Chorão ao estúdio (corrida de táxi) | R$ 80 |
 | Vencer o Baianinho de Mauá na sinuca | Taco Lendário |
-| Jogar contra a seleção no Maracanã (futebol) | R$ 100 |
+| Vencer a seleção nos pênaltis no Maracanã | R$ 100 |
+
+**Pênaltis no Maracanã:** cinco cobranças para cada lado, depois alternadas. Cobrando, aperte ESPAÇO três vezes: direção, altura e força (na faixa verde). Defendendo com o Tucão, escolha o canto com A, S ou D antes do chute; o batedor às vezes entrega o canto com o olhar.
 
 Para gerar um save pronto para Copacabana, rode o jogo com `-preparesave`.
+
+## Las Vegas: o mundo final
+
+O campeão estadual recebe um envelope dourado com uma carta de coringa: o **Campeonato Internacional de Sinuca**, em Las Vegas, valendo uma Porsche Macan zero. A van do aeroporto sai do fim da orla de Copacabana. Do aeroporto de Vegas dá para voltar a Copacabana ou ao bairro.
+
+| Fase | Rival | Prêmio |
+|---|---|---|
+| 1ª fase | Darth Vader | R$ 500 e o Sabre de Luz Vermelho (taco) |
+| Semi | Doctor Rey | R$ 700 |
+| Final | Coringa | ? |
+
+Na final, quando só falta a bola 8 para alguém, o Batman invade a arena. O Coringa era o dono da J. Corp e lavava, na sinuca, o dinheiro do superfaturamento dos pastéis do bairro. A Porsche vai para leilão, o Acostinho ganha o **Batmóvel** e o Batman o leva para a **Batcaverna**, onde os dois jogam uma partida antes dos créditos finais.
+
+No Strip ficam a loja Tacos do Strip, o cassino Palácio Neon (caça-níquel com a caixinha), a Mega Arena, o palco de rap, o Salão Estrela, a garagem e o aeroporto.
+
+**Missões de Las Vegas:**
+
+| Missão | Recompensa |
+|---|---|
+| Batalha de rap contra o Sabotage (escolha a rima e mande na batida) | R$ 150 e libera o Sabotage |
+| Levar o Flash de táxi até a Torre da Justiça | R$ 120 |
+| Vencer o Superman na sinuca | R$ 200 e libera o Superman |
+
+**Depois do final:** o mundo continua aberto. A Mega Arena vira o Torneio dos Campeões, com revanches mais difíceis contra Vader, Doctor Rey e Coringa valendo caixinha, além de revanche com o Batman. Na garagem você troca entre o táxi e o Batmóvel. Vader, Doctor Rey, Sabotage, Superman, Coringa e Batman entram no elenco jogável.
+
+**Mesas por mundo:** no bairro, madeira e feltro verde. Em Copacabana, borda preta e feltro azul. Em Vegas e na Batcaverna, neon, filete dourado e feltro roxo.
+
+Para gerar um save pronto para Las Vegas, rode o jogo com `-preparevegas`.
 
 ## Build e autoteste
 ```bash
@@ -135,6 +171,12 @@ Coloque fotos em `Assets/StreamingAssets/Retratos/<id>.png` (acostinho, bebela, 
 | `Art.cs` | Retratos, táxi, rua em paralaxe, bar, pastelaria, mesa, ícones |
 | `PoolGame.cs` | Física, regras da bola 8, CPU, poderes, HUD |
 | `MainMenu.cs` | Menu animado, ajuda, créditos |
+| `LasVegas.cs` | Mundo de Las Vegas, missões e Torneio dos Campeões |
+| `VegasArt.cs` | Cenários de Vegas, arena, Batcaverna e Torre da Justiça |
+| `Casino.cs` | Caça-níquel do Palácio Neon |
+| `RapBattle.cs` | Batalha de rap contra o Sabotage |
+| `Football.cs` | Disputa de pênaltis no Maracanã |
+| `EndCredits.cs` | Créditos finais na Batcaverna |
 | `Cutscene.cs` | Cutscenes e roteiro |
 | `SambaSynth.cs` | Samba-soul procedural (surdo, tamborim, pandeiro, cavaco, baixo, cuíca) |
 | `Sfx.cs` | Efeitos sonoros procedurais |

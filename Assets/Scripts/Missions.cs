@@ -18,8 +18,18 @@ public static class Missions
         (Kurt, "DUELO DE GUITARRA COM O KURT COBAIN PAULISTA", "ELE TOCA NO QUIOSQUE DA ORLA"),
         (Chorao, "LEVAR O CHORAO PRO ESTUDIO ENSAIAR", "ELE ESPERA NA PISTA DE SKATE"),
         (Baianinho, "VENCER O BAIANINHO DE MAUA NA SINUCA", "SALAO DE SINUCA DA AVENIDA"),
-        (Maracana, "JOGAR CONTRA A SELECAO NO MARACANA", "PORTAO DO ESTADIO, NO FIM DA ORLA"),
+        (Maracana, "VENCER A SELECAO NOS PENALTIS", "PORTAO DO ESTADIO, NO FIM DA ORLA"),
     };
+
+    static readonly (string key, string title, string hint)[] Vegas =
+    {
+        (LasVegas.Rap, "VENCER O SABOTAGE NA BATALHA DE RAP", "PALCO DO STRIP"),
+        (LasVegas.FlashKey, "LEVAR O FLASH DE TAXI ATE A TORRE DA JUSTICA", "ELE ESPERA NO PONTO DE TAXI"),
+        (LasVegas.SupermanKey, "GANHAR DO SUPERMAN NA SINUCA", "SALAO ESTRELA"),
+        ("fim", "CAMPEONATO INTERNACIONAL", "MEGA ARENA: VADER, DOCTOR REY E CORINGA"),
+    };
+
+    public static void DrawVegas(PixelCanvas c) => Draw(c, Vegas, "MISSOES DE LAS VEGAS");
 
     /// <summary>Painel com as missões, mostrado enquanto TAB estiver pressionado.</summary>
     public static void Draw(PixelCanvas c) => Draw(c, All, "MISSOES DO BAIRRO");

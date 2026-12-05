@@ -17,3 +17,11 @@ renato 0.85
 saltitao 0.73
 mion 0.74
 baianinho 0.58
+beicola 0.42
+vader 0.70
+rey 0.62
+coringa 0.62
+batman 0.74
+sabotage 0.52
+flash 0.62
+superman 0.56

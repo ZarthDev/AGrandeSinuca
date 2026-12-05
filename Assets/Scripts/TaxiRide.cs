@@ -329,6 +329,23 @@ public class TaxiMission
         drawArrival = CopaArt.Acapulco,
     };
 
+    public static TaxiMission Torre => new TaxiMission
+    {
+        passenger = Cast.Flash, destination = "TORRE DA JUSTICA", distance = 6500f, time = 100f, maxHits = 8,
+        lines = new[]
+        {
+            "FLASH: VOCE SEMPRE DIRIGE NESSA VELOCIDADE?",
+            "FLASH: EU CHEGARIA EM DOIS SEGUNDOS. MAS ISSO E MAIS RELAXANTE.",
+            "FLASH: OLHA O SINAL! AH, PASSOU. EU VI EM CAMERA LENTA.",
+            "FLASH: O BATMAN VAI PERGUNTAR POR QUE EU VIM DE TAXI.",
+            "FLASH: TEM PASTEL? CORRER DA MUITA FOME.",
+        },
+        crashLine = "FLASH: EI! MEU TORNOZELO!",
+        successLine = "O FLASH CHEGOU NA TORRE DA JUSTICA", successSub = "(PELA PRIMEIRA VEZ, SEM SUAR)",
+        failTitle = "O FLASH FOI MANCANDO",
+        drawArrival = VegasArt.TorreArrival,
+    };
+
     public static TaxiMission Estudio => new TaxiMission
     {
         passenger = Cast.Chorao, destination = "ESTUDIO", distance = 7500f, time = 100f, maxHits = 7,

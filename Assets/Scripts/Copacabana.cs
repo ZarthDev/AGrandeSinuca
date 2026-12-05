@@ -29,7 +29,7 @@ public class Copacabana : IScreen, IPausable
 
     static Face A => Cast.Acostinho;
 
-    public Copacabana() { Build(); Follow(); }
+    public Copacabana() { Art.World = 1; Build(); Follow(); }
 
     public void DebugMoveTo(float x, float y) { pos = new Vector2(x, y); Follow(); }
 
@@ -50,6 +50,7 @@ public class Copacabana : IScreen, IPausable
         places.Add(new Place { door = new Vector2(650, SidewalkTop + 4), prompt = "E: ESTUDIO ONDA SONORA", action = Estudio });
         places.Add(new Place { door = new Vector2(760, SidewalkTop + 6), prompt = "E: ONIBUS DE VOLTA PRO BAIRRO", action = () => Game.I.BackToBairro() });
         places.Add(new Place { door = new Vector2(1270, SidewalkTop + 4), prompt = "E: ENTRAR NO MARACANA", action = Maracana });
+        places.Add(new Place { door = new Vector2(1000, SidewalkTop + 6), prompt = Game.I.EstadualDone ? "E: VAN DO AEROPORTO - LAS VEGAS" : "E: VAN DO AEROPORTO (SO PARA O CAMPEAO ESTADUAL)", action = Aeroporto });
         places.Add(new Place { door = new Vector2(263, 188), prompt = "E: TURNO DE TAXI NA ORLA", action = () => Game.I.SetScreen(new TaxiRide(Show)) });
 
         npcs.Add(new Npc { face = Cast.Baianinho, p = new Vector2(540, 152), task = Task.Taco, talk = TalkBaianinho });
@@ -153,10 +154,22 @@ public class Copacabana : IScreen, IPausable
         });
     }
 
+    void Aeroporto()
+    {
+        if (!Game.I.EstadualDone)
+        {
+            Talk(new List<Beat> { new Beat(Bg.Beach, A, null, null, "VAN DO AEROPORTO. O motorista avisa: 'So levo quem tem convite internacional. E esse convite so vai pro campeao estadual.'") });
+            return;
+        }
+        var ask = new Beat(Bg.Beach, A, null, null, "VAN DO AEROPORTO. Proximo voo: LAS VEGAS. Embarca?");
+        ask.Ask(new Choice("Embarcar para Las Vegas!", () => Cutscene.After = Game.I.GoToVegas), new Choice("Ainda nao."));
+        Talk(new List<Beat> { ask });
+    }
+
     void Maracana()
     {
-        var first = new Beat(Bg.Stadium, A, null, null, "MARACANA. A selecao treina hoje e aceita desafio de qualquer time do Rio. Ate de taxista.");
-        var ask = new Beat(Bg.Stadium, A, Cast.Tucao, Cast.Tucao, "Cunhado! Vim de onibus so pra isso. Eu fico no gol, voce faz os gols. Fechado?");
+        var first = new Beat(Bg.Stadium, A, null, null, "MARACANA. A selecao treina penaltis hoje e aceita desafio de qualquer time do Rio. Ate de taxista.");
+        var ask = new Beat(Bg.Stadium, A, Cast.Tucao, Cast.Tucao, "Cunhado! Disputa de penaltis contra a selecao! Eu fico no gol, voce bate. Fechado?");
         ask.Ask(
             new Choice("Bora calar o Maracana!", () => Cutscene.After = StartFootball,
                 new Beat(Bg.Stadium, A, Cast.Tucao, A, "Bairro FC em campo! Hoje o taxi entra na historia.")),
@@ -408,6 +421,9 @@ public class Copacabana : IScreen, IPausable
         // ponto de ônibus
         R(c, 740, 128, 40, 3, new Color32(60, 70, 90, 255)); R(c, 742, 131, 2, 13, Pal.Gray); R(c, 776, 131, 2, 13, Pal.Gray);
         R(c, 784, 118, 12, 8, Pal.Yellow); c.Text("BUS", X(784), Y(120), Pal.Black);
+        // van do aeroporto
+        R(c, 982, 128, 36, 14, Pal.White); R(c, 986, 130, 8, 5, Pal.Cyan); R(c, 996, 130, 8, 5, Pal.Cyan); R(c, 1006, 130, 8, 5, Pal.Cyan);
+        R(c, 970, 112, 60, 10, Pal.Navy); c.TextCenter("AEROPORTO", X(1000), Y(114), Game.I.EstadualDone ? Pal.Yellow : Pal.Gray);
         // prédios residenciais
         for (int k = 0; k < 4; k++)
         {

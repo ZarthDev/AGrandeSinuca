@@ -48,7 +48,17 @@ public static class Cues
             shaft = new Color32(240, 210, 150, 255), butt = new Color32(40, 120, 200, 255), tip = Pal.Pink, aimBonus = 120, powerMul = 1.25f, spinMul = 1.8f, powerSpeed = 0.8f },
         new CueInfo { name = "TACO DO CAMPEAO ESTADUAL", desc = "Premio: vencer o Marcos Mion na final.", price = -1, shop = -1,
             shaft = Pal.Gold, butt = Pal.Purple, tip = Pal.White, aimBonus = 160, powerMul = 1.3f, spinMul = 2f, powerSpeed = 0.7f },
+        new CueInfo { name = "SABRE DE LUZ VERMELHO", desc = "Premio: vencer o Darth Vader. Zumbido incluso.", price = -1, shop = -1,
+            shaft = new Color32(255, 50, 50, 255), butt = new Color32(170, 170, 180, 255), tip = Pal.White, aimBonus = 180, powerMul = 1.4f, spinMul = 2.2f, powerSpeed = 0.65f },
+        // Tacos do Strip (Las Vegas)
+        new CueInfo { name = "TACO NEON DO STRIP", desc = "Brilha no escuro. Mira enorme e muito controle.", price = 600, shop = 2,
+            shaft = new Color32(60, 230, 255, 255), butt = new Color32(255, 60, 200, 255), tip = Pal.White, aimBonus = 170, powerSpeed = 0.6f, spinMul = 1.6f },
+        new CueInfo { name = "TACO HIGH ROLLER", desc = "Ouro e marfim. Para quem aposta alto.", price = 800, shop = 2,
+            shaft = new Color32(250, 244, 220, 255), butt = Pal.Gold, tip = Pal.Gold, aimBonus = 150, powerMul = 1.35f, spinMul = 2.2f, powerSpeed = 0.7f },
     };
+
+    /// <summary>Taco dado por vencer o Darth Vader.</summary>
+    public const int Sabre = 12;
 
     /// <summary>Taco dado ao campeão estadual.</summary>
     public const int Champion = 11;
@@ -66,6 +76,7 @@ public static class Cues
         if (cue == All[1]) for (int k = len / 3; k < len; k += 4) c.Rect(x + k, y + 1, 2, 1, Pal.Black);
         if (cue == All[3]) for (int k = 0; k < len; k += 6) c.Set(x + k, y, Pal.White);
         if (cue == All[Legendary]) for (int k = len / 3; k < len; k += 5) c.Set(x + k, y + 1, Pal.Gold);
+        if (cue == All[Sabre]) { c.Rect(x + len / 3, y - 1, len - len / 3, 5, new Color32(255, 40, 40, 90)); c.Rect(x + len / 3, y + 1, len - len / 3, 1, Pal.White); }
         c.Rect(x + len, y, 2, 3, cue.tip);
         c.Rect(x, y + 3, len, 1, Pal.A(Pal.Black, 120));
     }

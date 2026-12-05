@@ -39,6 +39,14 @@ public class Game : MonoBehaviour
         new StageInfo { title = "FINAL: MARCOS MION", rival = Cast.Mion, cpuError = 0.012f, shotClock = 15, prize = 600 },
     };
 
+    /// <summary>Campeonato internacional na Mega Arena de Las Vegas. Prêmio: uma Porsche (ou quase).</summary>
+    public static readonly StageInfo[] Internacional =
+    {
+        new StageInfo { title = "1A FASE: DARTH VADER", rival = Cast.Vader, cpuError = 0.011f, shotClock = 16, prize = 500 },
+        new StageInfo { title = "SEMI: DOCTOR REY", rival = Cast.Rey, cpuError = 0.009f, shotClock = 15, prize = 700 },
+        new StageInfo { title = "FINAL: CORINGA", rival = Cast.Coringa, cpuError = 0.008f, shotClock = 15, prize = 0, batmanCrash = true },
+    };
+
     public static readonly StageInfo[] Stages =
     {
         new StageInfo { title = "1A RODADA: TUCAO", rival = Cast.Tucao, cpuError = 0.09f, shotClock = 30, prize = 150 },
@@ -119,6 +127,7 @@ public class Game : MonoBehaviour
         foreach (var field in typeof(Cast).GetFields())
             if (field.GetValue(null) is Face face) Photos.ApplyLook(face);
         Outfits.Load();
+        Art.Batmobile = PlayerPrefs.GetInt("carro", 0) == 1 && PlayerPrefs.GetInt("q_batmovel", 0) == 1;
     }
 
     void SaveWallet()
@@ -178,9 +187,104 @@ public class Game : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    // ---------------- Las Vegas ----------------
+
+    public bool EstadualDone => EstadualStage >= Estadual.Length;
+    public bool GameFinished => QuestDone("fim");
+    public int IntlStage => Testing ? intlTest : PlayerPrefs.GetInt("intl", 0);
+    int intlTest;
+
+    void SetIntlStage(int v)
+    {
+        intlTest = v;
+        if (Testing) return;
+        PlayerPrefs.SetInt("intl", v);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Vai para o Strip de Las Vegas. Na primeira vez passa a cutscene de chegada.</summary>
+    public void GoToVegas()
+    {
+        Art.World = 2;
+        if (!QuestDone("vegas"))
+        {
+            CompleteQuest("vegas");
+            SetScreen(new Cutscene(Story.ChegadaVegas, () => SetScreen(new LasVegas())));
+        }
+        else SetScreen(new LasVegas());
+    }
+
+    void BackToVegas() { Art.World = 2; SetScreen(new LasVegas()); }
+
+    /// <summary>Escolhe o personagem e joga a fase atual do internacional.</summary>
+    public void StartInternacional()
+    {
+        int i = IntlStage;
+        if (i >= Internacional.Length) return;
+        Art.World = 2;
+        SetScreen(new Cutscene(Story.IntlBefore(i), () =>
+            SetScreen(new CharacterSelect("INTERNACIONAL: QUEM VAI JOGAR?", f =>
+                SetScreen(new PoolGame(Internacional[i], -1, (won, pts) => FinishInternacional(i, won), f)), BackToVegas))));
+    }
+
+    void FinishInternacional(int i, bool won)
+    {
+        if (!won) { SetScreen(new Cutscene(Story.IntlDefeat(i), BackToVegas)); return; }
+        SetIntlStage(i + 1);
+        var rival = Internacional[i].rival;
+        if (i < Internacional.Length - 1)
+        {
+            AddTaxiCash(Internacional[i].prize);
+            var beats = Story.IntlAfter(i);
+            if (i == 0) { GrantCue(Cues.Sabre); beats.Insert(1, new Beat(Bg.Arena, Cast.Acostinho, rival, null, "PREMIO: " + Cues.All[Cues.Sabre].name + " (ja equipado)!")); }
+            if (Roster.Unlock(rival)) beats.Add(Roster.UnlockBeat(rival, Bg.Arena));
+            SetScreen(new Cutscene(beats, BackToVegas));
+            return;
+        }
+        // final: o Batman invade, revela o esquema dos pastéis e leva o taxista para a Batcaverna
+        CompleteQuest("batmovel");
+        SetScreen(new Cutscene(Story.BatmanInvade, () => SetScreen(new Cutscene(Story.Batcaverna, PlayBatcave))));
+    }
+
+    static readonly StageInfo BatcaveStage = new StageInfo { title = "BATCAVERNA: BATMAN", rival = Cast.Batman, cpuError = 0.012f, shotClock = 18, prize = 0 };
+
+    /// <summary>Partida amistosa contra o Batman na Batcaverna, seguida do final e dos créditos.</summary>
+    public void PlayBatcave()
+    {
+        Art.World = 3;
+        SetScreen(new PoolGame(BatcaveStage, -1, (won, pts) =>
+        {
+            Art.World = 2;
+            bool first = !GameFinished;
+            CompleteQuest("fim");
+            var beats = Story.FimDeJogo(won);
+            foreach (var f in new[] { Cast.Coringa, Cast.Batman })
+                if (Roster.Unlock(f)) beats.Insert(beats.Count - 1, Roster.UnlockBeat(f, Bg.Batcave));
+            SetScreen(new Cutscene(beats, () => SetScreen(first ? (IScreen)new EndCredits(BackToVegas) : new LasVegas())));
+        }));
+    }
+
+    /// <summary>Depois do final: revanche avulsa contra um dos três rivais, mais difícil e valendo caixinha.</summary>
+    public void StartRevanche(int i)
+    {
+        var s = Internacional[i];
+        var info = new StageInfo { title = "TORNEIO DOS CAMPEOES: " + s.rival.name.ToUpperInvariant(), rival = s.rival, cpuError = s.cpuError * 0.75f, shotClock = s.shotClock - 2, prize = 300 + i * 150 };
+        Art.World = 2;
+        SetScreen(new CharacterSelect("REVANCHE: QUEM VAI JOGAR?", f =>
+            SetScreen(new PoolGame(info, -1, (won, pts) =>
+            {
+                if (won) AddTaxiCash(info.prize);
+                SetScreen(new Cutscene(new List<Beat>
+                {
+                    new Beat(Bg.Arena, Cast.Acostinho, s.rival, won ? Cast.Acostinho : s.rival, won ? "Revanche vencida! Caixinha +R$ " + info.prize + "." : "Hoje nao, taxista. A arena espera a proxima."),
+                }, BackToVegas));
+            }, f)), BackToVegas));
+    }
+
     /// <summary>Vai para a orla de Copacabana. Na primeira vez passa a cutscene de chegada.</summary>
     public void GoToCopacabana()
     {
+        Art.World = 1;
         if (!QuestDone("chegada"))
         {
             CompleteQuest("chegada");
@@ -210,8 +314,8 @@ public class Game : MonoBehaviour
         if (i + 1 >= Estadual.Length)
         {
             GrantCue(Cues.Champion);
+            beats.Add(new Beat(Bg.Beach, Cast.Acostinho, null, null, "PREMIO: " + Cues.All[Cues.Champion].name + " (ja equipado)."));
             beats.AddRange(Story.EstadualEnding);
-            beats.Insert(beats.Count - 1, new Beat(Bg.Beach, Cast.Acostinho, null, null, "PREMIO: " + Cues.All[Cues.Champion].name + " (ja equipado)."));
         }
         SetScreen(new Cutscene(beats, () => SetScreen(new Copacabana())));
     }
@@ -220,6 +324,19 @@ public class Game : MonoBehaviour
     /// Grava um save pronto para testar Copacabana: bairro concluído, rivais do bairro liberados,
     /// estadual no começo e um pouco de caixinha para o guarda-roupa.
     /// </summary>
+    /// <summary>Save pronto para Las Vegas: bairro e estadual concluídos.</summary>
+    public static void PrepareVegasSave()
+    {
+        PrepareCopacabanaSave();
+        PlayerPrefs.SetInt("q_chegada", 1);
+        PlayerPrefs.SetInt("est", Estadual.Length);
+        foreach (var s in Estadual) PlayerPrefs.SetInt("q_unl_" + s.rival.id, 1);
+        PlayerPrefs.SetInt("intl", 0);
+        PlayerPrefs.DeleteKey("q_vegas");
+        PlayerPrefs.SetInt("taxi", Mathf.Max(PlayerPrefs.GetInt("taxi", 0), 600));
+        PlayerPrefs.Save();
+    }
+
     public static void PrepareCopacabanaSave()
     {
         PlayerPrefs.SetInt("stage", Stages.Length - 1);
@@ -243,6 +360,7 @@ public class Game : MonoBehaviour
     {
         Money = PlayerPrefs.GetInt("money", 0);
         PendingPowers.Clear();
+        if (QuestDone("vegas")) { GoToVegas(); return; }
         if (BairroDone) { GoToCopacabana(); return; }
         GoToBairro(Mathf.Clamp(PlayerPrefs.GetInt("stage", 0), 0, Stages.Length - 1));
     }
@@ -256,6 +374,7 @@ public class Game : MonoBehaviour
             PlayerPrefs.SetInt("money", Money);
             PlayerPrefs.Save();
         }
+        Art.World = 0;
         SetScreen(new Overworld(nextStage));
     }
 

@@ -168,19 +168,20 @@ public class MainMenu : IScreen
     }
 
     /// <summary>Linhas dos créditos: texto, cor e tamanho (2 = título).</summary>
-    static readonly (string text, int color, int scale)[] CreditLines =
+    public static readonly (string text, int color, int scale)[] CreditLines =
     {
         ("A GRANDE SINUCA", 1, 2),
         ("OPERACAO TAXISTA", 2, 1),
         ("", 0, 1),
         ("CRIADO POR", 3, 1),
-        ("ARTHUR \"ZARTHDEV\"", 1, 2),
+        ("ARTHUR MARTINS", 1, 2),
+        ("(ZARTHDEV)", 2, 1),
         ("", 0, 1),
         ("IDEIA, ROTEIRO, DIRECAO E GAME DESIGN", 3, 1),
-        ("ARTHUR", 0, 1),
+        ("ARTHUR MARTINS", 0, 1),
         ("", 0, 1),
         ("PROGRAMACAO, ARTE EM PIXEL E MUSICA POR CODIGO", 3, 1),
-        ("ARTHUR, EM PARCERIA COM O CLAUDE (ANTHROPIC)", 0, 1),
+        ("ARTHUR MARTINS, EM PARCERIA COM O CLAUDE (ANTHROPIC)", 0, 1),
         ("", 0, 1),
         ("SOBRE O JOGO", 3, 1),
         ("UMA INICIATIVA DE JOGO INDIE,", 0, 1),
@@ -193,8 +194,11 @@ public class MainMenu : IScreen
         ("", 0, 1),
         ("ELENCO", 3, 1),
         ("ACOSTINHO CARRARA, O TAXISTA", 0, 1),
-        ("A FAMILIA, O BAIRRO, A ORLA", 0, 1),
+        ("A FAMILIA, O BAIRRO, A ORLA E O STRIP", 0, 1),
         ("E CONVIDADOS ESPECIAIS", 0, 1),
+        ("", 0, 1),
+        ("MUNDOS", 3, 1),
+        ("O BAIRRO - COPACABANA - LAS VEGAS", 0, 1),
         ("", 0, 1),
         ("TRILHA SONORA", 3, 1),
         ("SAMBA-SOUL PROCEDURAL, GERADO AO VIVO", 0, 1),

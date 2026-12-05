@@ -1,532 +1,323 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Pelada no Maracanã contra a seleção, com controles de futebol 2D de fliperama:
-/// posse de bola no pé, arrancada com fôlego, passe, chute carregado com efeito,
-/// cavadinha por cima, pedalada que trava o marcador e carrinho para roubar a bola.
-/// Time da casa: Acostinho e Tucão na linha, Beiçola no gol. Seleção: três na linha e um goleiro.
-/// Dois tempos; ganha quem fizer mais gols.
+/// Maracanã: disputa de pênaltis do Bairro FC contra a seleção.
+/// Cobrando: trava a mira na horizontal, depois na altura, depois a força (ESPAÇO três vezes).
+/// Defendendo: o Tucão está no gol, escolha o canto (A esquerda, S meio, D direita) antes do chute.
+/// Cinco cobranças para cada lado; empatou, vai para as alternadas.
 /// </summary>
 public class Football : IScreen, IPausable
 {
-    const int L = 14, R = 306, T = 34, B = 166;
-    const int GoalTop = 84, GoalBottom = 116, MidY = 100;
-    const float HalfLength = 60f;
-    const float Walk = 60f, Sprint = 90f, DribbleSlow = 0.88f, AwaySpeed = 66f, AwayChase = 76f;
+    const int GoalL = 100, GoalR = 220, Bar = 42, Ground = 92;
+    static readonly Vector2 Spot = new Vector2(160, 150);
 
-    class Player
-    {
-        public Face face;
-        public int team;            // 0 casa (ataca para a direita), 1 seleção
-        public bool keeper;
-        public Vector2 p, home, face2 = Vector2.right;
-        public float stun, slide, kickCd, feint, holdT;
-        public Vector2 slideDir;
-        public int dir = 3;
-        public bool moving;
-    }
-
-    static readonly Face Camisa10 = new Face { id = "camisa10", name = "Camisa 10", skin = new Color32(150, 100, 70, 255), hair = new Color32(20, 16, 14, 255), style = HairStyle.Curly, shirt = new Color32(250, 214, 40, 255) };
-    static readonly Face Camisa9 = new Face { id = "camisa9", name = "Camisa 9", skin = new Color32(200, 150, 110, 255), hair = new Color32(40, 30, 20, 255), style = HairStyle.Bald, shirt = new Color32(250, 214, 40, 255) };
-    static readonly Face Camisa7 = new Face { id = "camisa7", name = "Camisa 7", skin = new Color32(120, 80, 56, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Short, shirt = new Color32(250, 214, 40, 255) };
-    static readonly Face Goleiro = new Face { id = "goleiro", name = "Goleiro", skin = new Color32(180, 130, 90, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Short, shirt = new Color32(40, 160, 90, 255) };
+    enum Phase { Intro, AimX, AimY, Power, RunUp, Flight, Result, End }
 
     readonly System.Action<bool> onDone;
-    readonly List<Player> players = new List<Player>();
-    Player ctrl, owner, lastTouch;
-    Vector2 ball, ballV;
-    float ballZ, ballVZ, curl;
-    int shotId, checkedShot = -1;
-    float clock, t, pause, stamina = 1f, charge, skillCd;
-    int half = 1, homeGoals, awayGoals;
-    bool charging, finished;
-    string banner; float bannerTime; Color32 bannerColor;
+    Phase phase = Phase.Intro;
+    float t, phaseT;
+    bool homeKicks = true;         // quem cobra agora
+    readonly System.Collections.Generic.List<bool> homeShots = new System.Collections.Generic.List<bool>();
+    readonly System.Collections.Generic.List<bool> awayShots = new System.Collections.Generic.List<bool>();
+
+    float aimX, aimY, power;       // escolha do jogador
+    Vector2 target;                // onde a bola vai
+    int keeperDive;                // -1 esquerda, 0 meio, 1 direita
+    int playerDive = 0; bool dived;
+    int tell;                      // dica do batedor rival
+    bool goal; string resultText; Color32 resultColor;
+    float ballT;
+
+    static readonly Face Kicker10 = new Face { id = "sel10", name = "Camisa 10", handmade = true, skin = new Color32(150, 100, 70, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Long, shirt = new Color32(250, 214, 40, 255) };
+    static readonly Face Kicker9 = new Face { id = "sel9", name = "Camisa 9", handmade = true, skin = new Color32(214, 160, 120, 255), hair = new Color32(40, 30, 20, 255), style = HairStyle.Short, shirt = new Color32(250, 214, 40, 255) };
+    static readonly Face Keeper = new Face { id = "selgk", name = "Goleiro", handmade = true, skin = new Color32(200, 150, 110, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Short, shirt = new Color32(40, 170, 80, 255) };
 
     public Football(System.Action<bool> onDone)
     {
         this.onDone = onDone;
-        ctrl = Add(Cast.Acostinho, 0, false, new Vector2(130, 100));
-        Add(Cast.Tucao, 0, false, new Vector2(110, 70));
-        Add(Cast.Beicola, 0, true, new Vector2(L + 5, MidY));
-        Add(Camisa10, 1, false, new Vector2(186, 100));
-        Add(Camisa9, 1, false, new Vector2(200, 130));
-        Add(Camisa7, 1, false, new Vector2(230, 70));
-        Add(Goleiro, 1, true, new Vector2(R - 5, MidY));
-        Kickoff(0);
-        Show("APITA O JUIZ! ROLA A BOLA NO MARACANA!", Pal.Yellow, 2.5f);
+        Game.I.Music.SetMood(0.35f, true);
     }
 
-    Player Add(Face f, int team, bool keeper, Vector2 at)
-    {
-        var pl = new Player { face = f, team = team, keeper = keeper, p = at, home = at, dir = team == 0 ? 3 : 2, face2 = team == 0 ? Vector2.right : Vector2.left };
-        players.Add(pl);
-        return pl;
-    }
+    int HomeGoals => Count(homeShots);
+    int AwayGoals => Count(awayShots);
+    static int Count(System.Collections.Generic.List<bool> l) { int n = 0; foreach (var b in l) if (b) n++; return n; }
 
-    void Kickoff(int team)
-    {
-        foreach (var pl in players) { pl.p = pl.home; pl.stun = pl.slide = 0; }
-        ball = new Vector2(160, MidY); ballV = Vector2.zero; ballZ = ballVZ = curl = 0;
-        owner = null;
-        var taker = team == 0 ? ctrl : players.Find(o => o.face == Camisa10);
-        taker.p = ball - taker.face2 * 6;
-        pause = 1.4f;
-    }
+    public void DebugGoal(bool home) { (home ? homeShots : awayShots).Add(true); }
+    public void DebugEnd() { phase = Phase.End; }
+    public void DebugKick() { if (phase == Phase.Intro) StartKick(); aimX = -50; aimY = 60; power = 0.6f; PlayerShoots(); }
 
-    void Show(string s, Color32 col, float time = 1.2f) { banner = s; bannerColor = col; bannerTime = time; }
+    void Enter(Phase p) { phase = p; phaseT = 0; }
 
-    public void DebugGoal(bool home) { if (home) homeGoals++; else awayGoals++; }
-    public void DebugEnd() { half = 2; clock = HalfLength; }
-
-    // ---------------- Atualização ----------------
+    bool Press => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Game.I.Clicked;
 
     public void Update(float dt)
     {
-        t += dt; bannerTime -= dt; skillCd -= dt;
-        Game.I.Music.SetMood(0.35f, true);
-        if (finished)
+        t += dt; phaseT += dt;
+        switch (phase)
         {
-            if (t > 1.2f && (Game.I.Clicked || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))) onDone(homeGoals > awayGoals);
-            return;
+            case Phase.Intro:
+                if (phaseT > 2f || (phaseT > 0.4f && Press)) StartKick();
+                break;
+            case Phase.AimX:
+                aimX = Mathf.Sin(phaseT * 2.0f) * 72f;
+                if (Press) { Game.I.Sfx.Play(Game.I.Sfx.blip); Enter(Phase.AimY); }
+                break;
+            case Phase.AimY:
+                aimY = Mathf.Lerp(Bar - 8, Ground - 4, (Mathf.Sin(phaseT * 2.3f - 1.57f) + 1) / 2);
+                if (Press) { Game.I.Sfx.Play(Game.I.Sfx.blip); Enter(Phase.Power); }
+                break;
+            case Phase.Power:
+                power = Mathf.PingPong(phaseT * 1.3f, 1f);
+                if (Press) PlayerShoots();
+                break;
+            case Phase.RunUp:
+                if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) { playerDive = -1; dived = true; }
+                if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) { playerDive = 1; dived = true; }
+                if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)) { playerDive = 0; dived = true; }
+                if (phaseT > 1.8f) CpuShoots();
+                break;
+            case Phase.Flight:
+                ballT += dt / 0.45f;
+                if (ballT >= 1f) Resolve();
+                break;
+            case Phase.Result:
+                if (phaseT > 1.6f && (Press || phaseT > 3.2f)) Next();
+                break;
+            case Phase.End:
+                if (phaseT > 1.5f && Press) onDone(HomeGoals > AwayGoals);
+                break;
         }
-        if (clock >= HalfLength)
-        {
-            if (half == 1) { half = 2; clock = 0; Kickoff(1); Show("FIM DO PRIMEIRO TEMPO", Pal.White, 2f); pause = 2f; return; }
-            Finish(); return;
-        }
-        if (pause > 0) { pause -= dt; return; }
-        clock += dt;
-
-        if (Input.GetKeyDown(KeyCode.Q)) SwitchPlayer();
-        foreach (var pl in players)
-        {
-            pl.stun -= dt; pl.kickCd -= dt; pl.feint -= dt;
-            pl.moving = false;
-            if (pl.slide > 0) { UpdateSlide(pl, dt); continue; }
-            if (pl.stun > 0) continue;
-            if (pl == ctrl) UpdateControlled(pl, dt);
-            else if (pl.keeper) UpdateKeeper(pl, dt);
-            else if (pl.team == 0) UpdateMate(pl, dt);
-            else UpdateRival(pl, dt);
-        }
-        UpdateBall(dt);
     }
 
-    void SwitchPlayer()
+    void StartKick()
     {
-        Player best = null;
-        foreach (var pl in players)
-            if (pl.team == 0 && !pl.keeper && (best == null || (pl.p - ball).sqrMagnitude < (best.p - ball).sqrMagnitude)) best = pl;
-        if (best != null && best != ctrl) { ctrl = best; charging = false; }
-    }
-
-    // ---------------- Jogador controlado ----------------
-
-    void UpdateControlled(Player pl, float dt)
-    {
-        Vector2 input = Vector2.zero;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) input.x += 1;
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) input.y -= 1;
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) input.y += 1;
-        bool sprint = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && stamina > 0.05f && input != Vector2.zero;
-        stamina = Mathf.Clamp01(stamina + (sprint ? -0.45f : 0.22f) * dt);
-        float speed = (sprint ? Sprint : Walk) * (owner == pl ? DribbleSlow : 1f);
-        if (input != Vector2.zero)
-        {
-            input.Normalize();
-            Step(pl, input * speed * dt);
-            pl.face2 = input;
-            pl.moving = true;
-        }
-
-        bool has = owner == pl;
-        if (has)
-        {
-            // chute: segura ESPAÇO para carregar, solta para chutar; direção vertical dá efeito
-            if (Input.GetKeyDown(KeyCode.Space)) { charging = true; charge = 0; }
-            if (charging) charge = Mathf.Min(1f, charge + dt * 1.4f);
-            if (charging && Input.GetKeyUp(KeyCode.Space)) { charging = false; Shoot(pl, charge, input.y); }
-            if (Input.GetKeyDown(KeyCode.J)) Pass(pl, TeammateOf(pl));
-            if (Input.GetKeyDown(KeyCode.K)) Lob(pl);
-            if (Input.GetKeyDown(KeyCode.Z) && skillCd <= 0 && stamina > 0.2f) Feint(pl);
-        }
+        ballT = 0; dived = false; playerDive = 0; keeperDive = 0;
+        if (homeKicks) Enter(Phase.AimX);
         else
         {
-            charging = false;
-            if ((Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.Space)) && pl.kickCd <= 0) StartSlide(pl);
-            if (Input.GetKeyDown(KeyCode.J)) SwitchPlayer();
-            // roubada no corpo: encostar no dono da bola
-            if (owner != null && owner.team == 1 && (owner.p - pl.p).sqrMagnitude < 8 * 8 && owner.feint <= 0 && Random.value < 1.1f * dt) Steal(pl);
+            int zone = Random.Range(-1, 2);
+            target = new Vector2(160 + zone * Random.Range(28f, 52f), Random.Range(Bar + 6f, Ground - 6f));
+            if (Random.value < 0.1f) target = new Vector2(160 + zone * 70, Bar - 8); // isolou
+            tell = Random.value < 0.65f ? zone : Random.Range(-1, 2);
+            Enter(Phase.RunUp);
         }
     }
 
-    // ---------------- Habilidades ----------------
-
-    void Shoot(Player pl, float power, float aimY)
+    void PlayerShoots()
     {
-        float speed = Mathf.Lerp(150f, 310f, power);
-        var goalX = pl.team == 0 ? R + 10 : L - 10;
-        float targetY = MidY + aimY * 13f + Random.Range(-6f, 6f) * (1.2f - power);
-        var dirv = (new Vector2(goalX, targetY) - ball).normalized;
-        Release(pl, dirv * speed);
-        ballVZ = power > 0.85f ? 40f : 14f;            // chute muito forte sobe e pode ir por cima
-        curl = aimY != 0 ? -aimY * 90f : 0;              // efeito: a bola faz curva
-        shotId++;
-        Show(curl != 0 ? "CHUTE COM EFEITO!" : power > 0.8f ? "BOMBA!" : "CHUTOU!", Pal.Orange, 0.8f);
+        float y = aimY;
+        if (power > 0.92f) y -= 16;          // forte demais: sobe
+        target = new Vector2(160 + aimX, y);
+        keeperDive = Random.Range(-1, 2);
         Game.I.Sfx.Play(Game.I.Sfx.cue, 1f);
+        Enter(Phase.Flight);
     }
 
-    void Pass(Player from, Player to)
+    void CpuShoots()
     {
-        if (to == null) return;
-        var lead = to.p + to.face2 * 10f;
-        var d = lead - ball;
-        Release(from, d.normalized * Mathf.Clamp(d.magnitude * 2.4f, 90f, 200f));
-        ballVZ = 0;
-        Game.I.Sfx.Play(Game.I.Sfx.clack, 0.7f);
-        if (from.team == 0 && to.team == 0) ctrl = to;
+        Game.I.Sfx.Play(Game.I.Sfx.cue, 1f);
+        keeperDive = dived ? playerDive : 0;
+        Enter(Phase.Flight);
     }
 
-    void Lob(Player pl)
-    {
-        var goalX = pl.team == 0 ? R : L;
-        var target = new Vector2(goalX - (pl.team == 0 ? 12 : -12), MidY + Random.Range(-8f, 8f));
-        var d = target - ball;
-        Release(pl, d.normalized * Mathf.Clamp(d.magnitude * 1.3f, 80f, 170f));
-        ballVZ = 95f;
-        shotId++;
-        Show("CAVADINHA!", Pal.Cyan, 0.9f);
-        Game.I.Sfx.Play(Game.I.Sfx.cue, 0.8f);
-    }
+    static int ZoneOf(float x) => x < 140 ? -1 : x > 180 ? 1 : 0;
 
-    void Feint(Player pl)
+    void Resolve()
     {
-        skillCd = 1.4f; stamina -= 0.2f; pl.feint = 0.6f;
-        foreach (var o in players)
-            if (o.team != pl.team && !o.keeper && (o.p - pl.p).sqrMagnitude < 18 * 18) o.stun = 0.8f;
-        Show("PEDALADA!", Pal.Lime, 0.8f);
-        Game.I.Sfx.Play(Game.I.Sfx.power, 0.7f);
-    }
-
-    void StartSlide(Player pl)
-    {
-        pl.slide = 0.35f; pl.slideDir = pl.face2.normalized; pl.kickCd = 0.9f;
-        if (pl.team == 0) Show("CARRINHO!", Pal.Red, 0.6f);
-    }
-
-    void UpdateSlide(Player pl, float dt)
-    {
-        pl.slide -= dt;
-        Step(pl, pl.slideDir * 135f * dt);
-        if (owner != null && owner.team != pl.team && (owner.p - pl.p).sqrMagnitude < 9 * 9)
+        bool onTarget = target.x > GoalL + 3 && target.x < GoalR - 3 && target.y > Bar + 1;
+        int zone = ZoneOf(target.x);
+        bool topCorner = zone != 0 && target.y < Bar + 14 && Mathf.Abs(target.x - 160) > 40;
+        bool saved;
+        if (homeKicks)
         {
-            if (Random.value < 0.22f)
-            {
-                Show("FALTA! CARRINHO POR TRAS", Pal.Red, 1.2f);
-                pl.stun = 0.8f; pl.slide = 0;
-                return;
-            }
-            var victim = owner;
-            victim.stun = 0.6f;
-            Release(victim, pl.slideDir * 70f + Random.insideUnitCircle * 30f);
-            lastTouch = pl;
-        }
-        if (pl.slide <= 0) pl.stun = 0.35f; // levanta do chão
-    }
-
-    void Steal(Player thief)
-    {
-        var victim = owner;
-        victim.stun = 0.4f;
-        owner = thief; lastTouch = thief;
-        thief.kickCd = 0.3f;
-        if (thief.team == 0) Show("ROUBOU!", Pal.Lime, 0.6f);
-    }
-
-    void Release(Player pl, Vector2 v)
-    {
-        owner = null;
-        ballV = v; curl = 0;
-        lastTouch = pl;
-        pl.kickCd = 0.35f;
-        ball = pl.p + v.normalized * 6f;
-    }
-
-    Player TeammateOf(Player pl)
-    {
-        Player best = null; float bestScore = float.MaxValue;
-        foreach (var o in players)
-        {
-            if (o == pl || o.team != pl.team || o.keeper) continue;
-            float score = (o.p - pl.p).magnitude - (pl.team == 0 ? o.p.x : -o.p.x) * 0.3f;
-            if (score < bestScore) { bestScore = score; best = o; }
-        }
-        return best;
-    }
-
-    // ---------------- IA ----------------
-
-    void UpdateMate(Player pl, float dt)
-    {
-        if (owner == pl)
-        {
-            var goal = new Vector2(R, MidY);
-            Step(pl, (goal - pl.p).normalized * Walk * DribbleSlow * dt);
-            pl.face2 = Vector2.right; pl.moving = true;
-            bool pressured = Nearest(pl.p, 1, out float d) != null && d < 14;
-            if (pl.p.x > 236 && pl.kickCd <= 0) Shoot(pl, 0.7f, Random.Range(-1f, 1f));
-            else if (pressured && pl.kickCd <= 0) Pass(pl, ctrl);
-            return;
-        }
-        Vector2 target = owner != null && owner.team == 0 ? new Vector2(Mathf.Min(ball.x + 50, 270), ball.y < MidY ? 130 : 70)
-            : new Vector2(Mathf.Clamp(ball.x - 20, 60, 260), Mathf.Lerp(MidY, ball.y, 0.6f));
-        if (owner == null && (ball - pl.p).sqrMagnitude < (ball - ctrl.p).sqrMagnitude) target = ball;
-        MoveTo(pl, target, Walk * 0.95f, dt);
-        if (owner != null && owner.team == 1 && (owner.p - pl.p).sqrMagnitude < 8 * 8 && owner.feint <= 0 && Random.value < 0.8f * dt) Steal(pl);
-    }
-
-    void UpdateRival(Player pl, float dt)
-    {
-        if (owner == pl)
-        {
-            // conduz para o gol desviando de quem marca
-            var goal = new Vector2(L, MidY + Mathf.Sin(t + pl.home.y) * 10);
-            var away = Vector2.zero;
-            var marker = Nearest(pl.p, 0, out float md);
-            if (marker != null && md < 22) away = (pl.p - marker.p).normalized * 0.6f;
-            var dirv = ((goal - pl.p).normalized + away).normalized;
-            Step(pl, dirv * AwaySpeed * dt);
-            pl.face2 = dirv; pl.moving = true;
-            if (pl.kickCd > 0) return;
-            if (pl.p.x < 96) { Shoot(pl, Random.Range(0.55f, 0.95f), Random.Range(-1f, 1f)); return; }
-            if (marker != null && md < 12)
-            {
-                float r = Random.value;
-                if (r < 0.02f) Feint(pl);
-                else if (r < 0.05f) Pass(pl, TeammateOf(pl));
-            }
-            return;
-        }
-        Player chaser = null; float cd = float.MaxValue;
-        foreach (var o in players)
-            if (o.team == 1 && !o.keeper && o.stun <= 0) { float d = (o.p - ball).sqrMagnitude; if (d < cd) { cd = d; chaser = o; } }
-        if (chaser == pl)
-        {
-            MoveTo(pl, ball, AwayChase, dt);
-            if (owner != null && owner.team == 0 && (owner.p - pl.p).sqrMagnitude < 8 * 8 && owner.feint <= 0)
-            {
-                if (Random.value < 1.7f * dt) Steal(pl);
-                else if (pl.kickCd <= 0 && Random.value < 0.6f * dt) StartSlide(pl);
-            }
+            bool weak = power < 0.3f;
+            saved = onTarget && ((keeperDive == zone && !topCorner) || (weak && Mathf.Abs(target.x - (160 + keeperDive * 40)) < 36));
         }
         else
         {
-            bool attacking = owner != null && owner.team == 1;
-            var target = attacking ? new Vector2(Mathf.Max(ball.x - 40, 50), pl.home.y) : new Vector2(Mathf.Clamp(ctrl.p.x + 18, 120, 290), Mathf.Lerp(pl.home.y, ctrl.p.y, 0.5f));
-            MoveTo(pl, target, AwaySpeed * 0.9f, dt);
+            float chance = zone == 0 ? 1f : topCorner ? 0.5f : 0.88f;
+            saved = onTarget && keeperDive == zone && Random.value < chance;
         }
-    }
-
-    void UpdateKeeper(Player pl, float dt)
-    {
-        bool left = pl.team == 0;
-        float lineX = left ? L + 5 : R - 5;
-        if (owner == pl)
+        goal = onTarget && !saved;
+        (homeKicks ? homeShots : awayShots).Add(goal);
+        if (goal)
         {
-            pl.holdT += dt;
-            if (pl.holdT > 0.9f) { pl.holdT = 0; Pass(pl, TeammateOf(pl)); }
-            return;
+            resultText = homeKicks ? "GOOOOL DO TAXISTA!" : "GOL DA SELECAO...";
+            resultColor = homeKicks ? Pal.Yellow : Pal.Orange;
+            Game.I.Sfx.Play(homeKicks ? Game.I.Sfx.win : Game.I.Sfx.lose);
         }
-        float boxEdge = left ? L + 36 : R - 36;
-        bool ballInBox = left ? ball.x < boxEdge : ball.x > boxEdge;
-        var target = new Vector2(lineX, Mathf.Clamp(ball.y, GoalTop + 2, GoalBottom - 2));
-        if (owner == null && ballInBox && ballV.magnitude < 60) target = ball; // sai para pegar a bola solta
-        MoveTo(pl, target, left ? 52f : 60f, dt);
-
-        // defesa: decide uma vez por chute se segura ou não
-        bool coming = left ? ballV.x < -60 : ballV.x > 60;
-        if (owner == null && coming && checkedShot != shotId && Mathf.Abs(ball.x - pl.p.x) < 10 && Mathf.Abs(ball.y - pl.p.y) < 14 && ballZ < 16)
+        else
         {
-            checkedShot = shotId;
-            float speed = ballV.magnitude;
-            float skill = left ? 0.72f : 0.95f;               // Beiçola x goleiro da seleção
-            float chance = Mathf.Clamp(skill * 1.35f - speed / 360f - Mathf.Abs(curl) / 400f, 0.15f, 0.92f);
-            if (Random.value < chance)
-            {
-                owner = pl; pl.holdT = 0; ballV = Vector2.zero; ballZ = 0; ballVZ = 0; curl = 0;
-                Show(left ? "BEICOLA PEGOU! QUE MILAGRE!" : "DEFENDEU O GOLEIRO!", left ? Pal.Lime : Pal.Orange, 1f);
-            }
-            else Show("PASSOU PELO GOLEIRO!", Pal.Yellow, 0.6f);
+            resultText = !onTarget ? (target.y <= Bar + 1 ? "ISOLOU! PRA LUA!" : "PRA FORA!") : homeKicks ? "O GOLEIRO PEGOU!" : "TUCAO PEGOU! QUE MILAGRE!";
+            resultColor = homeKicks ? Pal.Red : Pal.Lime;
+            Game.I.Sfx.Play(homeKicks ? Game.I.Sfx.miss : Game.I.Sfx.win, 0.8f);
         }
+        Enter(Phase.Result);
     }
 
-    Player Nearest(Vector2 p, int team, out float dist)
+    void Next()
     {
-        Player best = null; dist = float.MaxValue;
-        foreach (var o in players)
-            if (o.team == team && !o.keeper) { float d = (o.p - p).magnitude; if (d < dist) { dist = d; best = o; } }
-        return best;
+        if (Decided()) { Game.I.Sfx.Play(HomeGoals > AwayGoals ? Game.I.Sfx.win : Game.I.Sfx.lose); Enter(Phase.End); return; }
+        homeKicks = !homeKicks;
+        StartKick();
     }
 
-    void MoveTo(Player pl, Vector2 target, float speed, float dt)
+    /// <summary>Acabou quando alguém não alcança mais, ou nas alternadas quando a rodada fecha diferente.</summary>
+    bool Decided()
     {
-        var d = target - pl.p;
-        if (d.sqrMagnitude < 3) return;
-        var step = d.normalized * Mathf.Min(speed * dt, d.magnitude);
-        Step(pl, step);
-        pl.face2 = d.normalized; pl.moving = true;
-    }
-
-    static void Step(Player pl, Vector2 d)
-    {
-        pl.p = new Vector2(Mathf.Clamp(pl.p.x + d.x, L - 2, R + 2), Mathf.Clamp(pl.p.y + d.y, T + 6, B + 4));
-        if (Mathf.Abs(d.x) > Mathf.Abs(d.y)) pl.dir = d.x < 0 ? 2 : 3;
-        else if (d != Vector2.zero) pl.dir = d.y < 0 ? 1 : 0;
-    }
-
-    // ---------------- Bola ----------------
-
-    void UpdateBall(float dt)
-    {
-        if (owner != null)
+        int h = homeShots.Count, a = awayShots.Count;
+        if (h <= 5 && a <= 5)
         {
-            ball = owner.p + owner.face2.normalized * 5f + new Vector2(0, 1);
-            ballV = Vector2.zero; ballZ = 0; ballVZ = 0;
-            return;
+            if (HomeGoals > AwayGoals + (5 - a)) return true;
+            if (AwayGoals > HomeGoals + (5 - h)) return true;
+            if (h == 5 && a == 5) return HomeGoals != AwayGoals;
+            return false;
         }
-        // efeito: aceleração perpendicular enquanto a bola corre
-        if (curl != 0 && ballV.sqrMagnitude > 400)
-        {
-            var perp = new Vector2(-ballV.y, ballV.x).normalized;
-            ballV += perp * curl * dt;
-            curl *= Mathf.Pow(0.2f, dt);
-        }
-        ball += ballV * dt;
-        ballVZ -= 260f * dt;
-        ballZ = Mathf.Max(0, ballZ + ballVZ * dt);
-        if (ballZ == 0 && ballVZ < 0) ballVZ = -ballVZ * 0.35f < 20 ? 0 : -ballVZ * 0.35f;
-        ballV *= Mathf.Pow(ballZ > 0 ? 0.75f : 0.38f, dt);
-
-        // gol ou linha de fundo
-        bool inMouth = ball.y > GoalTop && ball.y < GoalBottom && ballZ < 14;
-        if (ball.x > R) { if (inMouth) { Goal(true); return; } Out(1); return; }
-        if (ball.x < L) { if (inMouth) { Goal(false); return; } Out(0); return; }
-        if (ball.y < T || ball.y > B) { SideOut(); return; }
-
-        // dominar a bola solta (por cima da cabeça não dá)
-        if (ballZ > 7) return;
-        foreach (var pl in players)
-        {
-            if (pl.stun > 0 || pl.kickCd > 0 || pl.slide > 0) continue;
-            float reach = pl.keeper ? 8f : 6f;
-            if ((pl.p - ball).sqrMagnitude < reach * reach) { owner = pl; lastTouch = pl; pl.holdT = 0; if (pl.team == 0 && !pl.keeper) ctrl = pl; return; }
-        }
-    }
-
-    void Out(int keeperTeam)
-    {
-        Show("TIRO DE META", Pal.White, 1f);
-        var keeper = players.Find(o => o.keeper && o.team == keeperTeam);
-        owner = keeper; keeper.holdT = 0; ballZ = 0; curl = 0;
-        pause = 0.6f;
-    }
-
-    void SideOut()
-    {
-        int team = lastTouch != null ? 1 - lastTouch.team : 0;
-        Show("LATERAL", Pal.White, 0.8f);
-        ball = new Vector2(Mathf.Clamp(ball.x, L + 10, R - 10), Mathf.Clamp(ball.y, T + 8, B - 2));
-        var taker = Nearest(ball, team, out _);
-        taker.p = ball;
-        owner = taker; ballZ = 0; curl = 0;
-        if (team == 0) ctrl = taker;
-        pause = 0.5f;
-    }
-
-    void Goal(bool home)
-    {
-        if (home) { homeGoals++; Show("GOOOOL DO TAXISTA!", Pal.Yellow, 2.2f); Game.I.Sfx.Play(Game.I.Sfx.win); }
-        else { awayGoals++; Show("GOL DA SELECAO...", Pal.Orange, 2.2f); Game.I.Sfx.Play(Game.I.Sfx.lose); }
-        Kickoff(home ? 1 : 0);
-        pause = 2.2f;
-    }
-
-    void Finish()
-    {
-        finished = true; t = 0;
-        Game.I.Sfx.Play(homeGoals > awayGoals ? Game.I.Sfx.win : Game.I.Sfx.lose);
+        return h == a && HomeGoals != AwayGoals;
     }
 
     // ---------------- Desenho ----------------
 
     public void Draw(PixelCanvas c)
     {
-        for (int y = 0; y < T - 4; y += 3)
+        // arquibancada e gramado em perspectiva
+        c.VGradient(0, 0, 320, 34, new Color32(20, 30, 80, 255), new Color32(60, 70, 130, 255));
+        for (int y = 6; y < 36; y += 3)
             for (int x = 0; x < 320; x += 3)
             {
                 uint h = (uint)(x * 73856093 ^ y * 19349663);
-                bool jump = h % 6 == 0 && (int)(t * 5 + x) % 2 == 0;
-                c.Rect(x, y + (jump ? -1 : 0), 2, 2, h % 3 == 0 ? Pal.Yellow : h % 3 == 1 ? Pal.Green : new Color32(40, 60, 160, 255));
+                bool jump = h % 7 == 0 && (int)(t * 4 + x) % 2 == 0;
+                c.Rect(x, y - (jump ? 1 : 0), 2, 2, h % 3 == 0 ? Pal.Yellow : h % 3 == 1 ? Pal.Green : new Color32(40, 60, 160, 255));
             }
-        c.Rect(0, T - 4, 320, 180 - T + 4, new Color32(56, 146, 56, 255));
-        for (int x = L; x < R; x += 36) c.Rect(x, T, 18, B - T, new Color32(66, 160, 66, 255));
-        c.Frame(L, T, R - L, B - T, Pal.White);
-        c.Rect(160, T, 1, B - T, Pal.White);
-        c.Ring(160, MidY, 16, Pal.White);
-        c.Frame(L, 70, 36, 60, Pal.White); c.Frame(R - 36, 70, 36, 60, Pal.White);
-        foreach (var gx in new[] { L - 8, R })
+        for (int y = 34; y < 180; y++)
         {
-            c.Rect(gx, GoalTop, 8, GoalBottom - GoalTop, Pal.A(Pal.White, 70));
-            for (int y = GoalTop; y < GoalBottom; y += 3) c.Rect(gx, y, 8, 1, Pal.A(Pal.White, 120));
-            c.Rect(gx, GoalTop - 1, 8, 1, Pal.White); c.Rect(gx, GoalBottom, 8, 1, Pal.White);
+            bool stripe = ((y - 34) / 12) % 2 == 0;
+            c.Rect(0, y, 320, 1, stripe ? new Color32(40, 150, 60, 255) : new Color32(34, 134, 54, 255));
         }
+        // área e marca do pênalti
+        c.Frame(60, Ground, 200, 66, Pal.A(Pal.White, 200));
+        c.Frame(116, Ground, 88, 22, Pal.A(Pal.White, 200));
+        c.Rect((int)Spot.x - 1, (int)Spot.y + 3, 3, 1, Pal.White);
 
-        var order = new List<Player>(players);
-        order.Sort((a, b) => a.p.y.CompareTo(b.p.y));
-        foreach (var pl in order)
+        DrawGoal(c);
+        DrawKeeper(c);
+        DrawKickerAndBall(c);
+        DrawAim(c);
+        DrawScore(c);
+        DrawHints(c);
+    }
+
+    void DrawGoal(PixelCanvas c)
+    {
+        for (int x = GoalL; x <= GoalR; x += 4) c.Rect(x, Bar - 6, 1, Ground - Bar + 6, Pal.A(Pal.White, 70));
+        for (int y = Bar - 6; y < Ground; y += 4) c.Rect(GoalL, y, GoalR - GoalL, 1, Pal.A(Pal.White, 70));
+        c.Rect(GoalL - 2, Bar - 2, GoalR - GoalL + 4, 3, Pal.White);
+        c.Rect(GoalL - 2, Bar - 2, 3, Ground - Bar + 2, Pal.White);
+        c.Rect(GoalR - 1, Bar - 2, 3, Ground - Bar + 2, Pal.White);
+    }
+
+    void DrawKeeper(PixelCanvas c)
+    {
+        var face = homeKicks ? Keeper : Cast.Tucao;
+        float dive = phase == Phase.Flight || phase == Phase.Result ? Mathf.Clamp01((phase == Phase.Result ? 1 : ballT) * 1.6f) : 0;
+        int dx = Mathf.RoundToInt(keeperDive * 42 * dive);
+        int lift = Mathf.RoundToInt(Mathf.Sin(dive * Mathf.PI * 0.8f) * (keeperDive == 0 ? 6 : 12));
+        bool waiting = phase == Phase.RunUp || phase == Phase.AimX || phase == Phase.AimY || phase == Phase.Power;
+        int sway = waiting ? Mathf.RoundToInt(Mathf.Sin(t * 3) * 3) : 0;
+        int kx = 160 + dx + sway, ky = Ground - lift;
+        Overworld.Walker(c, face, kx, ky, 0, 0);
+        var glove = homeKicks ? Pal.Yellow : Pal.Orange;
+        if (keeperDive != 0 && dive > 0.2f) c.Rect(keeperDive < 0 ? kx - 14 : kx + 7, ky - 22, 7, 3, glove);
+        else { c.Rect(kx - 10, ky - 18, 3, 3, glove); c.Rect(kx + 7, ky - 18, 3, 3, glove); }
+        if (!homeKicks && phase == Phase.RunUp && dived) c.TextCenter(playerDive < 0 ? "<" : playerDive > 0 ? ">" : "V", 160, Ground + 4, Pal.Lime);
+    }
+
+    void DrawKickerAndBall(PixelCanvas c)
+    {
+        var kicker = homeKicks ? Cast.Acostinho : (awayShots.Count % 2 == 0 ? Kicker10 : Kicker9);
+        float run = phase == Phase.RunUp ? Mathf.Clamp01(phaseT / 1.8f) : phase == Phase.Power ? 0.6f + power * 0.1f : phase >= Phase.Flight ? 1 : 0;
+        int kx = (int)Spot.x - 22 + (int)(run * 14), ky = (int)Spot.y + 20 - (int)(run * 12);
+        Overworld.Walker(c, kicker, kx, ky, 1, phase == Phase.RunUp ? t : 0);
+
+        Vector2 b = Spot;
+        float r = 4f;
+        if (phase == Phase.Flight || phase == Phase.Result)
         {
-            int px = (int)pl.p.x, py = (int)pl.p.y;
-            if (pl.slide > 0)
-            {
-                for (int k = 1; k < 4; k++) c.Set(px - (int)(pl.slideDir.x * k * 4), py - k % 2, Pal.A(new Color32(200, 180, 120, 255), 180));
-                Overworld.Walker(c, pl.face, px, py + 6, pl.dir, 0);
-            }
-            else Overworld.Walker(c, pl.face, px, py, pl.dir, pl.moving ? t : 0);
-            if (pl.stun > 0 && pl.slide <= 0) c.Text("?", px - 1, py - 34, Pal.White);
-            if (pl == ctrl) { c.Text("V", px - 1, py - 36 + (int)(Mathf.Sin(t * 8)), Pal.Yellow); }
+            float k = Mathf.Clamp01(phase == Phase.Result ? 1 : ballT);
+            b = Vector2.Lerp(Spot, target, k);
+            b.y -= Mathf.Sin(k * Mathf.PI) * 10;
+            r = Mathf.Lerp(4f, 2.2f, k);
+            if (phase == Phase.Result && !goal && target.x > GoalL && target.x < GoalR && target.y > Bar)
+                b = new Vector2(target.x + (target.x < 160 ? -16 : 16), Ground + 8); // rebote
         }
-        c.Rect((int)ball.x - 2, (int)ball.y + 1, 5, 2, Pal.A(Pal.Black, 90));
-        c.Circle(ball.x, ball.y - 1 - ballZ * 0.5f, 2.2f + ballZ * 0.02f, Pal.White);
-        c.Set((int)ball.x, (int)(ball.y - 1 - ballZ * 0.5f), Pal.Black);
+        c.Circle(b.x + 1, b.y + 2, r, new Color32(0, 0, 0, 70));
+        c.Circle(b.x, b.y, r, Pal.White);
+        c.Set((int)b.x, (int)b.y, Pal.Black); c.Set((int)b.x - 1, (int)b.y - 1, Pal.Black);
+    }
 
-        // placar, tempo e fôlego
-        c.Box(84, 2, 152, 14, Pal.Black, Pal.Yellow);
-        c.TextCenter("BAIRRO FC " + homeGoals + " X " + awayGoals + " BRASIL", 160, 6, Pal.White);
-        int minute = Mathf.Min(90, (half - 1) * 45 + Mathf.FloorToInt(clock / HalfLength * 45f));
-        c.Text(minute + "'", 240, 6, Pal.Lime, 1, true);
-        c.Text("FOLEGO", 4, 4, Pal.White, 1, true);
-        c.Rect(4, 11, 40, 3, Pal.A(Pal.Black, 160)); c.Rect(4, 11, (int)(40 * stamina), 3, stamina > 0.3f ? Pal.Lime : Pal.Red);
-        if (charging) { c.Rect((int)ctrl.p.x - 8, (int)ctrl.p.y + 4, 16, 2, Pal.A(Pal.Black, 160)); c.Rect((int)ctrl.p.x - 8, (int)ctrl.p.y + 4, (int)(16 * charge), 2, Pal.Orange); }
-
-        if (t < 7 && !finished)
+    void DrawAim(PixelCanvas c)
+    {
+        if (!homeKicks) return;
+        if (phase == Phase.AimX || phase == Phase.AimY || phase == Phase.Power)
         {
-            c.Rect(0, 160, 320, 20, Pal.A(Pal.Black, 170));
-            c.TextCenter("SHIFT: CORRE   ESPACO: CHUTA (SEGURE = MAIS FORTE, W/S = EFEITO)", 160, 162, Pal.White);
-            c.TextCenter("J: PASSE   K: CAVADINHA   Z: PEDALADA   X: CARRINHO   Q: TROCA", 160, 171, Pal.White);
+            int x = Mathf.RoundToInt(160 + aimX), y = phase == Phase.AimX ? (Bar + Ground) / 2 : Mathf.RoundToInt(aimY);
+            var col = x < GoalL || x > GoalR || y < Bar ? Pal.Red : Pal.Yellow;
+            if (phase == Phase.AimX) c.Rect(x, Bar, 1, Ground - Bar, Pal.A(col, 150));
+            c.Ring(x, y, 4, col); c.Set(x, y, col);
         }
-        if (bannerTime > 0) c.TextCenter(banner, 160, 56, bannerColor, 2, true);
-
-        if (finished)
+        if (phase == Phase.Power)
         {
-            bool won = homeGoals > awayGoals;
-            c.Darken(0, 0, 320, 180, 150);
-            c.Box(60, 54, 200, 66, Pal.Navy, won ? Pal.Gold : Pal.Red);
-            c.TextCenter("FIM DE JOGO", 160, 62, Pal.White, 2);
-            c.TextCenter("BAIRRO FC " + homeGoals + " X " + awayGoals + " BRASIL", 160, 82, Pal.Yellow);
-            c.TextCenter(won ? "O TAXISTA CALOU O MARACANA!" : homeGoals == awayGoals ? "EMPATE NAO VALE. TENTA DE NOVO!" : "A SELECAO E A SELECAO...", 160, 94, won ? Pal.Lime : Pal.Orange);
-            if (t > 1.2f) c.TextCenter("CLIQUE PARA CONTINUAR", 160, 108, Pal.White);
+            c.Box(250, 100, 14, 60, Pal.A(Pal.Black, 200), Pal.White);
+            c.Rect(252, 102 + 4, 10, 34, Pal.A(Pal.Lime, 120));
+            int h = (int)(power * 56);
+            c.Rect(252, 158 - h, 10, h, power > 0.92f ? Pal.Red : power < 0.3f ? Pal.Gray : Pal.Yellow);
+            c.Text("FORCA", 244, 92, Pal.White);
         }
+    }
+
+    void DrawScore(PixelCanvas c)
+    {
+        c.Box(70, 2, 180, 26, Pal.A(Pal.Black, 210), Pal.Gold);
+        c.Text("BAIRRO FC " + HomeGoals, 76, 6, Pal.Yellow);
+        string br = AwayGoals + " BRASIL";
+        c.Text(br, 244 - PixelCanvas.TextWidth(br), 6, Pal.Lime);
+        Dots(c, homeShots, 78, 18);
+        Dots(c, awayShots, 178, 18);
+    }
+
+    static void Dots(PixelCanvas c, System.Collections.Generic.List<bool> shots, int x, int y)
+    {
+        int n = Mathf.Max(5, shots.Count);
+        for (int i = 0; i < n && i < 8; i++)
+        {
+            var col = i < shots.Count ? (shots[i] ? Pal.Lime : Pal.Red) : Pal.DarkGray;
+            c.Circle(x + i * 8, y + 2, 2.5f, col);
+        }
+    }
+
+    void DrawHints(PixelCanvas c)
+    {
+        string hint = null;
+        switch (phase)
+        {
+            case Phase.Intro: c.TextCenter("DISPUTA DE PENALTIS NO MARACANA", 160, 104, Pal.Yellow, 1, true); hint = "ESPACO: COMECAR"; break;
+            case Phase.AimX: hint = "ESPACO: TRAVA A DIRECAO"; break;
+            case Phase.AimY: hint = "ESPACO: TRAVA A ALTURA"; break;
+            case Phase.Power: hint = "ESPACO: CHUTA (FORCA NA FAIXA VERDE)"; break;
+            case Phase.RunUp:
+                hint = "A: ESQUERDA   S: MEIO   D: DIREITA  (TUCAO NO GOL)";
+                if (phaseT > 0.9f && (int)(t * 8) % 2 == 0) c.TextCenter(tell < 0 ? "O BATEDOR OLHA PRA ESQUERDA..." : tell > 0 ? "O BATEDOR OLHA PRA DIREITA..." : "O BATEDOR OLHA PRO MEIO...", 160, 104, Pal.Cyan, 1, true);
+                break;
+            case Phase.Result: c.TextCenter(resultText, 160, 104, resultColor, 2, true); break;
+            case Phase.End:
+                bool won = HomeGoals > AwayGoals;
+                c.Box(60, 60, 200, 50, Pal.A(Pal.Navy, 235), won ? Pal.Gold : Pal.Red);
+                c.TextCenter(won ? "O BAIRRO FC VENCEU!" : "A SELECAO VENCEU", 160, 68, won ? Pal.Gold : Pal.Red, 2, true);
+                c.TextCenter(HomeGoals + " X " + AwayGoals + " NOS PENALTIS", 160, 88, Pal.White, 1, true);
+                hint = "ESPACO: CONTINUAR";
+                break;
+        }
+        if (hint != null) c.TextCenter(hint, 160, 170, Pal.A(Pal.White, 230), 1, true);
+        if (homeShots.Count + awayShots.Count >= 10 && phase != Phase.End) c.TextCenter("ALTERNADAS!", 160, 32, Pal.Orange, 1, true);
     }
 }

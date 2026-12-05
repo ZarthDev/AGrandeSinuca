@@ -22,12 +22,12 @@ public class CueShop : IScreen
         for (int i = 0; i < Cues.All.Length; i++)
         {
             var c = Cues.All[i];
-            if (c.shop == shop || (c.shop == -1 && Game.I.OwnsCue(i)) || (shop == 1 && i == 0)) list.Add(i);
+            if (c.shop == shop || (c.shop == -1 && Game.I.OwnsCue(i)) || (shop >= 1 && i == 0)) list.Add(i);
         }
         sel = Mathf.Max(0, list.IndexOf(Game.I.EquippedCue));
     }
 
-    string Title => shop == 1 ? "TACOS DA ORLA" : "TACOS DO SEU JUJU";
+    string Title => shop == 2 ? "TACOS DO STRIP" : shop == 1 ? "TACOS DA ORLA" : "TACOS DO SEU JUJU";
 
     static int RowY(int i) => 32 + i * 19;
 
@@ -62,9 +62,9 @@ public class CueShop : IScreen
 
     public void Draw(PixelCanvas c)
     {
-        c.Rect(0, 0, 320, 180, shop == 1 ? new Color32(30, 50, 80, 255) : new Color32(60, 40, 36, 255));
-        for (int x = 0; x < 320; x += 12) c.Rect(x, 0, 1, 180, shop == 1 ? new Color32(36, 60, 92, 255) : new Color32(70, 48, 42, 255));
-        c.Rect(0, 0, 320, 26, shop == 1 ? new Color32(20, 110, 160, 255) : Pal.DarkRed);
+        c.Rect(0, 0, 320, 180, shop == 2 ? new Color32(30, 16, 40, 255) : shop == 1 ? new Color32(30, 50, 80, 255) : new Color32(60, 40, 36, 255));
+        for (int x = 0; x < 320; x += 12) c.Rect(x, 0, 1, 180, shop == 2 ? new Color32(60, 20, 80, 255) : shop == 1 ? new Color32(36, 60, 92, 255) : new Color32(70, 48, 42, 255));
+        c.Rect(0, 0, 320, 26, shop == 2 ? new Color32(160, 20, 120, 255) : shop == 1 ? new Color32(20, 110, 160, 255) : Pal.DarkRed);
         c.TextCenter(Title, 160, 3, Pal.Yellow, 2);
         c.TextCenter("CAIXINHA DO TAXI: R$ " + Game.I.TaxiCash, 160, 17, Pal.Gold, 1);
 
