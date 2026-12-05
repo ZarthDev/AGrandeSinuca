@@ -12,6 +12,7 @@ public class MainMenu : IScreen
     const string Subtitle = "OPERACAO TAXISTA";
 
     Page page = Page.Main;
+    float creditsStart;
     int sel;
     float t, taxiX = -60, taxiDir = 1;
     readonly float[] confettiX = new float[30], confettiY = new float[30];
@@ -66,7 +67,7 @@ public class MainMenu : IScreen
                 case "NOVO JOGO": Game.I.NewGame(); break;
                 case "MODO TREINO": Game.I.SetScreen(new Training()); break;
                 case "COMO JOGAR": page = Page.Help; break;
-                case "CREDITOS": page = Page.Credits; break;
+                case "CREDITOS": page = Page.Credits; creditsStart = t; break;
                 case "SAIR":
                     Application.Quit();
 #if UNITY_EDITOR
@@ -166,24 +167,67 @@ public class MainMenu : IScreen
         }
     }
 
+    /// <summary>Linhas dos créditos: texto, cor e tamanho (2 = título).</summary>
+    static readonly (string text, int color, int scale)[] CreditLines =
+    {
+        ("A GRANDE SINUCA", 1, 2),
+        ("OPERACAO TAXISTA", 2, 1),
+        ("", 0, 1),
+        ("CRIADO POR", 3, 1),
+        ("ARTHUR \"ZARTHDEV\"", 1, 2),
+        ("", 0, 1),
+        ("IDEIA, ROTEIRO, DIRECAO E GAME DESIGN", 3, 1),
+        ("ARTHUR", 0, 1),
+        ("", 0, 1),
+        ("PROGRAMACAO, ARTE EM PIXEL E MUSICA POR CODIGO", 3, 1),
+        ("ARTHUR, EM PARCERIA COM O CLAUDE (ANTHROPIC)", 0, 1),
+        ("", 0, 1),
+        ("SOBRE O JOGO", 3, 1),
+        ("UMA INICIATIVA DE JOGO INDIE,", 0, 1),
+        ("FEITA PARA DIVERTIR.", 0, 1),
+        ("", 0, 1),
+        ("COMECOU COMO NOSTALGIA:", 0, 1),
+        ("FOI FAZENDO JOGOS QUE EU COMECEI", 0, 1),
+        ("A PROGRAMAR. ESTE E UM ABRACO", 0, 1),
+        ("NAQUELE COMECO.", 0, 1),
+        ("", 0, 1),
+        ("ELENCO", 3, 1),
+        ("ACOSTINHO CARRARA, O TAXISTA", 0, 1),
+        ("A FAMILIA, O BAIRRO, A ORLA", 0, 1),
+        ("E CONVIDADOS ESPECIAIS", 0, 1),
+        ("", 0, 1),
+        ("TRILHA SONORA", 3, 1),
+        ("SAMBA-SOUL PROCEDURAL, GERADO AO VIVO", 0, 1),
+        ("", 0, 1),
+        ("AVISO", 3, 1),
+        ("PARODIA DE FA, SEM FINS LUCRATIVOS.", 0, 1),
+        ("PERSONAGENS E PESSOAS CITADAS PERTENCEM", 0, 1),
+        ("A SEUS DONOS E FORAM USADOS COM CARINHO.", 0, 1),
+        ("", 0, 1),
+        ("NENHUM TAXIMETRO FOI ADULTERADO", 2, 1),
+        ("DURANTE A PRODUCAO DESTE JOGO.", 2, 1),
+        ("", 0, 1),
+        ("OBRIGADO POR JOGAR!", 1, 2),
+    };
+
     void DrawCredits(PixelCanvas c)
     {
-        c.Box(30, 20, 260, 140, Pal.A(Pal.Navy, 235), Pal.Yellow);
-        c.TextCenter("CREDITOS", 160, 28, Pal.Yellow, 2);
-        string[] lines =
+        c.Darken(0, 0, 320, 180, 210);
+        Color32[] cols = { Pal.White, Pal.Yellow, Pal.Pink, Pal.Cyan };
+        float scroll = (t - creditsStart) * 16f;
+        int total = 0;
+        foreach (var l in CreditLines) total += l.scale == 2 ? 16 : 10;
+        float y = 180 - Mathf.Repeat(scroll, total + 190);
+        foreach (var (text, color, scale) in CreditLines)
         {
-            "A GRANDE SINUCA: OPERACAO TAXISTA",
-            "",
-            "UMA PARODIA DE FA, FEITA COM CARINHO",
-            "PELO SUBURBIO E PELOS PASTEIS.",
-            "",
-            "ARTE, MUSICA E SOM GERADOS POR CODIGO.",
-            "TRILHA: SAMBA-SOUL PROCEDURAL.",
-            "",
-            "NENHUM TAXIMETRO FOI ADULTERADO",
-            "DURANTE A PRODUCAO DESTE JOGO.",
-        };
-        for (int i = 0; i < lines.Length; i++) c.TextCenter(lines[i], 160, 50 + i * 9, Pal.White, 1);
-        Art.Pastel(c, 150, 142, 2);
+            int h = scale == 2 ? 16 : 10;
+            if (y > -16 && y < 180) c.TextCenter(text, 160, Mathf.RoundToInt(y), cols[color], scale, true);
+            y += h;
+        }
+        // pastel e taxi atravessando no rodapé
+        Art.Pastel(c, 8, 164, 1);
+        Art.Taxi(c, (int)Mathf.Repeat(t * 40, 400) - 60, 150, t);
+        c.Rect(0, 0, 320, 12, Pal.A(Pal.Black, 220));
+        c.TextCenter("CREDITOS  (CLIQUE OU ESC PARA VOLTAR)", 160, 3, Pal.Gray);
     }
 }

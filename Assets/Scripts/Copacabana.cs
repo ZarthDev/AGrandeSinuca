@@ -44,6 +44,7 @@ public class Copacabana : IScreen, IPausable
         solids.Add(new RectInt(830, 226, 70, 20));               // pista de skate
         solids.Add(new RectInt(240, 164, 46, 20));               // táxi estacionado
 
+        places.Add(new Place { door = new Vector2(115, SidewalkTop + 4), prompt = "E: TACOS DA ORLA (LOJA DO HOTEL)", action = () => Game.I.SetScreen(new CueShop(Show, 1)) });
         places.Add(new Place { door = new Vector2(250, SidewalkTop + 4), prompt = "E: BRECHO DA ORLA (ROUPAS)", action = () => Game.I.SetScreen(new Wardrobe("BRECHO DA ORLA", Show)) });
         places.Add(new Place { door = new Vector2(380, SidewalkTop + 4), prompt = EstadualPrompt(), action = Botequim });
         places.Add(new Place { door = new Vector2(650, SidewalkTop + 4), prompt = "E: ESTUDIO ONDA SONORA", action = Estudio });
@@ -55,7 +56,7 @@ public class Copacabana : IScreen, IPausable
         npcs.Add(new Npc { face = Cast.Kurt, p = new Vector2(316, 216), task = Task.Guitarra, talk = TalkKurt });
         npcs.Add(new Npc { face = Cast.Chorao, p = new Vector2(870, 252), task = Task.None, talk = TalkChorao });
         npcs.Add(new Npc { face = Cast.Bebela, p = new Vector2(150, 246), task = Task.None, talk = TalkBebela });
-        npcs.Add(new Npc { face = Cast.ReiOrla, p = new Vector2(430, 170), task = Task.None, talk = TalkRei });
+        npcs.Add(new Npc { face = Cast.Mion, p = new Vector2(430, 170), task = Task.None, talk = TalkMion });
         if (Roster.IsUnlocked(Cast.Kratos)) npcs.Add(new Npc { face = Cast.Kratos, p = new Vector2(620, 244), task = Task.None, talk = TalkKratos });
     }
 
@@ -137,8 +138,8 @@ public class Copacabana : IScreen, IPausable
         if (Game.I.EstadualStage < Game.Estadual.Length) { Game.I.StartEstadual(); return; }
         Talk(new List<Beat>
         {
-            new Beat(Bg.Bar, A, Cast.ReiOrla, null, "Na parede do botequim, a sua foto com o trofeu: 'ACOSTINHO CARRARA - CAMPEAO ESTADUAL'."),
-            new Beat(Bg.Bar, A, Cast.ReiOrla, A, "Ficou bonito. Mas o oculos escuro tava torto."),
+            new Beat(Bg.Bar, A, Cast.Mion, null, "Na parede do botequim, a sua foto com o trofeu: 'ACOSTINHO CARRARA - CAMPEAO ESTADUAL'."),
+            new Beat(Bg.Bar, A, Cast.Mion, A, "Ficou bonito. O Mion ate autografou a moldura."),
         });
     }
 
@@ -298,18 +299,18 @@ public class Copacabana : IScreen, IPausable
             new Choice("Mate pra dois! (CAIXINHA -4)", () => { if (Game.I.TaxiCash >= 4) { Game.I.AddTaxiCash(-4); Toast("MATE GELADO: REFRESCANTE"); } },
                 L(B, B, "Ai, que homem romantico. Mate e biscoito de polvilho, isso e Copacabana!")),
             new Choice("Vou focar no estadual.", L(B, B, "Ta bom, campeao. Mas a gente vem no por do sol depois.")),
-            new Choice("Que tal minha roupa?", L(B, B, Outfits.Current.name == Outfits.All[0].name ? "A laranja de sempre, amor? Passa no brecho da orla!" : "Ficou um charme! " + Outfits.Current.name + " combina com voce.")));
+            new Choice("Que tal minha roupa?", L(B, B, Outfits.Current.name == Outfits.All[0].name ? "A estampada de sempre, amor? Passa no brecho da orla!" : "Ficou um charme! " + Outfits.Current.name + " combina com voce.")));
         return new List<Beat> { first };
     }
 
-    List<Beat> TalkRei()
+    List<Beat> TalkMion()
     {
-        var R = Cast.ReiOrla;
+        var R = Cast.Mion;
         bool champ = Game.I.EstadualStage >= Game.Estadual.Length;
         return new List<Beat>
         {
-            L(R, R, champ ? "Ex-rei da orla, pra servir. Mas na revanche a coroa volta, taxista." : "O estadual e no botequim. Se chegar na final, eu te espero. Se."),
-            L(R, A, champ ? "Revanche no modo treino, Majestade. Ali eu te pego toda hora." : "Vai preparando a coroa pra entregar."),
+            L(R, R, champ ? "Campeao! Ja falei com a producao: voce e o convidado do meu proximo programa." : "O estadual e no botequim. Sou o campeao atual e te espero na final. Se voce chegar, claro!"),
+            L(R, A, champ ? "So se tiver pastel no camarim, Mion." : "Vai aquecendo o microfone pra me entrevistar depois."),
         };
     }
 

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum HairStyle { Slick, Bald, Bun, Curly, Cap, Short }
+public enum HairStyle { Slick, Bald, Bun, Curly, Cap, Short, Spiky, Swept, Long }
 
 /// <summary>Descrição de um retrato 16x20 desenhado proceduralmente.</summary>
 public class Face
@@ -10,18 +10,19 @@ public class Face
     public Color32 skin = Pal.Skin, hair = Pal.Black, shirt = Pal.Blue, accent = Pal.Gold;
     public HairStyle style = HairStyle.Short;
     public bool mustache, glasses, bigLips, chain, doubleChin, earrings, blush, apron;
+    public bool handmade; // cores escolhidas à mão a partir da pesquisa: a foto não sobrescreve
 }
 
 public static class Cast
 {
-    public static readonly Face Acostinho = new Face { id = "acostinho", name = "Acostinho", hair = new Color32(30, 22, 18, 255), style = HairStyle.Slick, mustache = true, chain = true, shirt = new Color32(226, 96, 60, 255) };
-    public static readonly Face Bebela = new Face { id = "bebela", name = "Bebela", hair = new Color32(246, 210, 90, 255), style = HairStyle.Curly, earrings = true, blush = true, bigLips = false, shirt = Pal.Pink };
-    public static readonly Face Nene = new Face { id = "nene", name = "Dona Nene", hair = new Color32(200, 196, 204, 255), style = HairStyle.Bun, glasses = true, blush = true, shirt = new Color32(120, 170, 220, 255) };
-    public static readonly Face Beicola = new Face { id = "beicola", name = "Beicola", skin = new Color32(222, 160, 120, 255), hair = new Color32(90, 70, 60, 255), style = HairStyle.Bald, bigLips = true, doubleChin = true, apron = true, shirt = Pal.White };
-    public static readonly Face Tucao = new Face { id = "tucao", name = "Tucao", skin = new Color32(200, 140, 100, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = Pal.Red, shirt = new Color32(60, 160, 90, 255) };
-    public static readonly Face Lineuzinho = new Face { id = "lineuzinho", name = "Lineuzinho", hair = new Color32(70, 60, 56, 255), style = HairStyle.Short, glasses = true, mustache = true, shirt = new Color32(210, 210, 220, 255), accent = Pal.Navy };
-    public static readonly Face Caco = new Face { id = "caco", name = "Caco Antibes", hair = new Color32(176, 136, 80, 255), style = HairStyle.Short, shirt = new Color32(50, 80, 56, 255), accent = Pal.Red, chain = false };
-    public static readonly Face Raimundo = new Face { id = "raimundo", name = "Professor Raimundo", hair = new Color32(220, 220, 214, 255), style = HairStyle.Curly, mustache = true, shirt = Pal.White };
+    public static readonly Face Acostinho = new Face { id = "acostinho", name = "Acostinho", handmade = true, skin = new Color32(232, 168, 124, 255), hair = new Color32(150, 104, 66, 255), style = HairStyle.Slick, shirt = new Color32(120, 62, 30, 255) };
+    public static readonly Face Bebela = new Face { id = "bebela", name = "Bebela", handmade = true, skin = new Color32(244, 200, 170, 255), hair = new Color32(250, 214, 110, 255), style = HairStyle.Curly, earrings = true, blush = true, shirt = new Color32(236, 90, 150, 255) };
+    public static readonly Face Nene = new Face { id = "nene", name = "Dona Nene", handmade = true, skin = new Color32(236, 190, 156, 255), hair = new Color32(110, 66, 44, 255), style = HairStyle.Short, earrings = true, shirt = new Color32(120, 170, 220, 255) };
+    public static readonly Face Beicola = new Face { id = "beicola", name = "Beicola", handmade = true, skin = new Color32(226, 166, 126, 255), hair = new Color32(70, 52, 44, 255), style = HairStyle.Bald, bigLips = true, doubleChin = true, apron = true, shirt = Pal.White };
+    public static readonly Face Tucao = new Face { id = "tucao", name = "Tucao", handmade = true, skin = new Color32(226, 170, 128, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Curly, shirt = new Color32(60, 60, 70, 255) };
+    public static readonly Face Lineuzinho = new Face { id = "lineuzinho", name = "Lineuzinho", handmade = true, skin = new Color32(234, 186, 150, 255), hair = new Color32(120, 110, 100, 255), style = HairStyle.Short, glasses = true, mustache = true, shirt = new Color32(214, 222, 236, 255), accent = Pal.Navy };
+    public static readonly Face Caco = new Face { id = "caco", name = "Caco Antibes", handmade = true, skin = new Color32(236, 190, 154, 255), hair = new Color32(150, 110, 70, 255), style = HairStyle.Slick, shirt = new Color32(40, 44, 60, 255), accent = Pal.Red };
+    public static readonly Face Raimundo = new Face { id = "raimundo", name = "Professor Raimundo", handmade = true, skin = new Color32(226, 172, 132, 255), hair = new Color32(236, 236, 230, 255), style = HairStyle.Bald, mustache = true, shirt = new Color32(110, 90, 70, 255) };
     // vizinhança original do jogo (sem foto: retrato desenhado)
     public static readonly Face Marta = new Face { id = "marta", name = "Dona Marta", skin = new Color32(214, 160, 126, 255), hair = new Color32(150, 60, 50, 255), style = HairStyle.Bun, earrings = true, glasses = true, shirt = new Color32(190, 90, 150, 255) };
     public static readonly Face Picole = new Face { id = "picole", name = "Ze do Picole", skin = new Color32(170, 112, 76, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Cap, accent = Pal.White, mustache = true, apron = true, shirt = new Color32(240, 240, 240, 255) };
@@ -29,17 +30,19 @@ public static class Cast
     public static readonly Face Pedrinho = new Face { id = "pedrinho", name = "Pedrinho", skin = new Color32(140, 90, 60, 255), hair = new Color32(20, 16, 14, 255), style = HairStyle.Short, shirt = new Color32(250, 210, 40, 255) };
     public static readonly Face Carteiro = new Face { id = "carteiro", name = "Carteiro Cicero", skin = new Color32(190, 130, 90, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = new Color32(40, 80, 160, 255), mustache = true, shirt = new Color32(250, 214, 60, 255) };
     // participações especiais das missões secundárias
-    public static readonly Face Madruga = new Face { id = "madruga", name = "Seu Madruga", skin = new Color32(214, 160, 120, 255), hair = new Color32(110, 140, 190, 255), style = HairStyle.Cap, accent = new Color32(110, 140, 190, 255), mustache = true, shirt = new Color32(30, 34, 50, 255) };
-    public static readonly Face Mordecai = new Face { id = "mordecai", name = "Mordecai", skin = new Color32(120, 160, 230, 255), hair = new Color32(60, 90, 190, 255), style = HairStyle.Short, shirt = new Color32(200, 220, 250, 255) };
-    public static readonly Face Rigby = new Face { id = "rigby", name = "Rigby", skin = new Color32(150, 110, 76, 255), hair = new Color32(90, 64, 44, 255), style = HairStyle.Short, glasses = true, shirt = new Color32(130, 96, 66, 255) };
+    public static readonly Face Madruga = new Face { id = "madruga", name = "Seu Madruga", handmade = true, skin = new Color32(222, 172, 130, 255), hair = new Color32(40, 30, 26, 255), style = HairStyle.Cap, accent = new Color32(70, 110, 170, 255), mustache = true, shirt = new Color32(60, 80, 120, 255) };
+    public static readonly Face Mordecai = new Face { id = "mordecai", name = "Mordecai", handmade = true, skin = new Color32(70, 130, 220, 255), hair = new Color32(40, 90, 190, 255), style = HairStyle.Short, shirt = new Color32(70, 130, 220, 255) };
+    public static readonly Face Rigby = new Face { id = "rigby", name = "Rigby", handmade = true, skin = new Color32(150, 108, 70, 255), hair = new Color32(90, 62, 40, 255), style = HairStyle.Short, shirt = new Color32(150, 108, 70, 255) };
     // segundo mundo: Copacabana
-    public static readonly Face Kratos = new Face { id = "kratos", name = "Kratos", skin = new Color32(226, 214, 200, 255), hair = new Color32(70, 56, 48, 255), style = HairStyle.Bald, mustache = true, shirt = new Color32(120, 80, 60, 255) };
-    public static readonly Face Kurt = new Face { id = "kurt", name = "Kurt Cobain Paulista", hair = new Color32(220, 190, 110, 255), style = HairStyle.Curly, shirt = new Color32(170, 160, 120, 255) };
-    public static readonly Face Chorao = new Face { id = "chorao", name = "Chorao", hair = new Color32(50, 36, 28, 255), style = HairStyle.Cap, accent = new Color32(150, 150, 156, 255), mustache = true, shirt = new Color32(30, 30, 34, 255) };
-    public static readonly Face Baianinho = new Face { id = "baianinho", name = "Baianinho de Maua", skin = new Color32(130, 84, 56, 255), hair = new Color32(20, 16, 14, 255), style = HairStyle.Short, mustache = true, shirt = new Color32(250, 250, 250, 255), chain = true };
-    public static readonly Face Malandro = new Face { id = "malandro", name = "Malandro da Lapa", skin = new Color32(150, 100, 70, 255), hair = new Color32(250, 250, 250, 255), style = HairStyle.Cap, accent = Pal.White, mustache = true, shirt = new Color32(250, 250, 250, 255) };
-    public static readonly Face Celeste = new Face { id = "celeste", name = "Dona Celeste do Leblon", hair = new Color32(240, 200, 120, 255), style = HairStyle.Bun, earrings = true, glasses = true, shirt = new Color32(120, 60, 140, 255) };
-    public static readonly Face ReiOrla = new Face { id = "reiorla", name = "Rei da Orla", skin = new Color32(170, 110, 70, 255), hair = new Color32(30, 20, 16, 255), style = HairStyle.Short, chain = true, mustache = true, shirt = new Color32(250, 200, 40, 255) };
+    public static readonly Face Kratos = new Face { id = "kratos", name = "Kratos", handmade = true, skin = new Color32(222, 222, 214, 255), hair = new Color32(30, 26, 24, 255), style = HairStyle.Bald, shirt = new Color32(222, 222, 214, 255) };
+    public static readonly Face Kurt = new Face { id = "kurt", name = "Kurt Cobain Paulista", handmade = true, skin = new Color32(238, 200, 170, 255), hair = new Color32(236, 204, 110, 255), style = HairStyle.Long, shirt = new Color32(70, 110, 70, 255) };
+    public static readonly Face Chorao = new Face { id = "chorao", name = "Chorao", handmade = true, skin = new Color32(226, 176, 136, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = new Color32(26, 26, 30, 255), shirt = new Color32(240, 240, 240, 255) };
+    public static readonly Face Baianinho = new Face { id = "baianinho", name = "Baianinho de Maua", handmade = true, skin = new Color32(176, 120, 84, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Cap, accent = new Color32(30, 40, 80, 255), mustache = true, shirt = new Color32(36, 40, 44, 255) };
+    // rivais do campeonato estadual
+    public static readonly Face AnaMaria = new Face { id = "anamaria", name = "Ana Maria Braga", handmade = true, skin = new Color32(240, 196, 166, 255), hair = new Color32(250, 244, 220, 255), style = HairStyle.Spiky, earrings = true, shirt = new Color32(60, 90, 150, 255) };
+    public static readonly Face Renato = new Face { id = "renato", name = "Renato Gaucho", handmade = true, skin = new Color32(214, 150, 104, 255), hair = new Color32(206, 206, 206, 255), style = HairStyle.Swept, shirt = new Color32(30, 40, 70, 255) };
+    public static readonly Face Saltitao = new Face { id = "saltitao", name = "Saltitao Colorado", handmade = true, skin = new Color32(200, 196, 190, 255), hair = new Color32(246, 244, 236, 255), style = HairStyle.Long, shirt = new Color32(220, 30, 40, 255) };
+    public static readonly Face Mion = new Face { id = "mion", name = "Marcos Mion", handmade = true, skin = new Color32(226, 180, 146, 255), hair = new Color32(56, 50, 48, 255), style = HairStyle.Curly, shirt = new Color32(24, 24, 28, 255) };
     public static readonly Face Paulao = new Face { id = "paulao", name = "Paulao da Kombi", skin = new Color32(150, 96, 64, 255), hair = new Color32(24, 18, 16, 255), style = HairStyle.Bald, mustache = true, chain = true, doubleChin = true, shirt = Pal.Purple };
 }
 

@@ -1095,54 +1095,342 @@ public class Overworld : IScreen, IPausable
     /// <summary>Bonequinho em coordenadas de tela, com os pés em (px, py). Usado também nos interiores.</summary>
     public static void Walker(PixelCanvas c, Face f, int px, int py, int dir, float walk)
     {
+        if (f == Cast.Mordecai) { BlueJay(c, f, px, py, dir, walk); return; }
+        if (f == Cast.Rigby) { Raccoon(c, f, px, py, dir, walk); return; }
         WalkerBody(c, f, px, py, dir, walk);
-        if (f == Cast.Acostinho) Outfits.Overlay(c, px - 6, py - 22, dir, walk > 0 ? ((int)(walk * 8) % 2) : -1);
     }
 
+    /// <summary>
+    /// Personagem de rua 14x26 com contorno grosso e cores fortes (inspirado em fliperama dos anos 80):
+    /// ciclo de caminhada de quatro tempos com braços balançando, respiração parada, piscada e sombreado.
+    /// dir: 0 frente, 1 costas, 2 esquerda, 3 direita. walk > 0 = tempo de caminhada.
+    /// </summary>
     static void WalkerBody(PixelCanvas c, Face f, int px, int py, int dir, float walk)
     {
-        int x = px - 6, y = py - 22;
-        int step = walk > 0 ? ((int)(walk * 8) % 2) : -1;
-        var outline = new Color32(30, 20, 26, 255);
-        var pants = f == Cast.Acostinho ? Outfits.Current.pants : f == Cast.Raimundo || f == Cast.Caco ? new Color32(40, 50, 44, 255) : new Color32(50, 60, 110, 255);
-        var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.3f);
-        var skinDark = Color32.Lerp(f.skin, Pal.Black, 0.25f);
-        c.Rect(x + 1, y + 21, 10, 2, new Color32(0, 0, 0, 70));
-        // contorno
-        c.Rect(x + 1, y - 1, 10, 10, outline);
-        c.Rect(x, y + 8, 12, 9, outline);
-        c.Rect(x + 2, y + 16, 8, 6, outline);
-        // pernas
-        c.Rect(x + 3, y + 16 + (step == 0 ? -1 : 0), 2, 5, pants);
-        c.Rect(x + 7, y + 16 + (step == 1 ? -1 : 0), 2, 5, pants);
-        c.Rect(x + 3, y + 20, 2, 1, outline); c.Rect(x + 7, y + 20, 2, 1, outline);
-        // tronco e braços
-        c.Rect(x + 1, y + 9, 10, 7, f.shirt);
-        c.Rect(x + 1, y + 14, 10, 2, shirtDark);
-        if (f.chain) { c.Set(x + 5, y + 10, Pal.Gold); c.Set(x + 6, y + 10, Pal.Gold); }
-        if (f == Cast.Caco) { c.Rect(x + 5, y + 9, 2, 5, Pal.Red); }
-        c.Rect(x + 1, y + 10 + (step == 1 ? 1 : 0), 1, 4, f.skin); c.Rect(x + 10, y + 10 + (step == 0 ? 1 : 0), 1, 4, f.skin);
-        // cabeça
-        c.Rect(x + 2, y, 8, 8, f.skin);
-        c.Rect(x + 9, y + 1, 1, 7, skinDark);
+        float now = Time.time + (f.id != null ? f.id.Length * 0.37f : 0);
+        bool moving = walk > 0;
+        float phase = walk * 10f;
+        int bob = moving ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(phase)) * 1.4f) : (Mathf.Sin(now * 2.2f) > 0.55f ? 1 : 0);
+        bool side = dir >= 2;
+        int legA = moving ? Mathf.RoundToInt(Mathf.Sin(phase) * 2f) : 0;
+        int armA = moving ? Mathf.RoundToInt(Mathf.Sin(phase) * 1.6f) : 0;
+        bool blink = Mathf.Repeat(now, 3.4f) < 0.12f;
+
+        var outline = new Color32(24, 14, 22, 255);
+        var pants = f == Cast.Acostinho ? Outfits.Current.pants : f.shirt.r + f.shirt.g + f.shirt.b < 120 ? new Color32(30, 30, 36, 255) : new Color32(46, 56, 104, 255);
+        var shirtLight = Color32.Lerp(f.shirt, Pal.White, 0.25f);
+        var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.35f);
+        var skinDark = Color32.Lerp(f.skin, Pal.Black, 0.28f);
         var hair = f.style == HairStyle.Cap ? f.accent : f.hair;
-        switch (f.style)
+        var hairLight = Color32.Lerp(hair, Pal.White, 0.3f);
+
+        int x = px - 7, top = py - 26 + (moving ? -bob : 0);
+        int headY = top + 1, torsoY = top + 10 + (moving ? 0 : -bob + 1) - 1, legY = py - 8;
+
+        // sombra no chão
+        c.Rect(px - 6, py - 1, 12, 2, new Color32(0, 0, 0, 80));
+        c.Rect(px - 4, py, 8, 1, new Color32(0, 0, 0, 50));
+
+        // 1) contorno: silhueta inteira 1px maior
+        void O(int rx, int ry, int w, int h) => c.Rect(rx - 1, ry - 1, w + 2, h + 2, outline);
+        int lx1 = side ? x + 4 + legA : x + 3, lx2 = side ? x + 7 - legA : x + 8;
+        int ly1 = legY - (!side && legA > 0 ? 1 : 0), ly2 = legY - (!side && legA < 0 ? 1 : 0);
+        O(lx1, ly1, 3, py - ly1 - 1); O(lx2, ly2, 3, py - ly2 - 1);
+        O(x + 2, torsoY, 10, legY - torsoY + 1);
+        if (!side) { O(x, torsoY + 1 + armA, 2, 7); O(x + 12, torsoY + 1 - armA, 2, 7); }
+        else O(x + 6 + (dir == 2 ? armA : -armA), torsoY + 1, 3, 7);
+        O(x + 3, headY, 8, 9);
+
+        // 2) pernas e sapatos
+        c.Rect(lx1, ly1, 3, py - ly1 - 3, pants); c.Rect(lx2, ly2, 3, py - ly2 - 3, Color32.Lerp(pants, Pal.Black, 0.2f));
+        c.Rect(lx1, py - 3, side && dir == 2 ? 3 : 4, 2, Pal.Black); c.Rect(lx2, py - 3, side && dir == 2 ? 3 : 4, 2, Pal.Black);
+        if (side && dir == 2) { c.Rect(lx1 - 1, py - 3, 1, 2, Pal.Black); c.Rect(lx2 - 1, py - 3, 1, 2, Pal.Black); }
+        c.Set(lx1 + 1, py - 3, new Color32(90, 90, 100, 255)); c.Set(lx2 + 1, py - 3, new Color32(90, 90, 100, 255));
+
+        // 3) tronco com luz e sombra, cinto e gola
+        c.Rect(x + 2, torsoY, 10, legY - torsoY + 1, f.shirt);
+        c.Rect(x + 2, torsoY, 2, legY - torsoY, shirtLight);
+        c.Rect(x + 10, torsoY, 2, legY - torsoY + 1, shirtDark);
+        c.Rect(x + 2, legY - 1, 10, 1, Color32.Lerp(pants, Pal.Black, 0.5f));
+        if (dir == 0) { c.Rect(x + 6, torsoY, 2, 2, f.skin); c.Set(x + 5, torsoY, shirtLight); c.Set(x + 8, torsoY, shirtLight); }
+        if (f.apron && dir == 0) c.Rect(x + 4, torsoY + 2, 6, legY - torsoY - 1, Pal.White);
+        if (f.chain && dir == 0) { c.Set(x + 5, torsoY + 2, Pal.Gold); c.Set(x + 6, torsoY + 3, Pal.Gold); c.Set(x + 7, torsoY + 3, Pal.Gold); c.Set(x + 8, torsoY + 2, Pal.Gold); }
+        if (f == Cast.Caco && dir == 0) c.Rect(x + 6, torsoY + 1, 2, 6, Pal.Red);
+
+        // 4) braços balançando e mãos
+        if (!side)
         {
-            case HairStyle.Bald: c.Rect(x + 2, y + 2, 1, 3, hair); c.Rect(x + 9, y + 2, 1, 3, hair); break;
-            case HairStyle.Curly: c.Rect(x + 1, y - 1, 10, 4, hair); c.Rect(x + 1, y + 3, 2, 7, hair); c.Rect(x + 9, y + 3, 2, 7, hair); break;
-            case HairStyle.Bun: c.Rect(x + 2, y, 8, 3, hair); c.Rect(x + 4, y - 2, 4, 2, hair); break;
-            case HairStyle.Cap: c.Rect(x + 2, y, 8, 3, hair); c.Rect(dir == 2 ? x : x + 6, y + 2, 5, 1, Color32.Lerp(hair, Pal.Black, 0.3f)); break;
-            default: c.Rect(x + 2, y, 8, dir == 1 ? 6 : 3, hair); if (dir != 1) { c.Set(x + 2, y + 3, hair); c.Set(x + 9, y + 3, hair); } break;
+            c.Rect(x, torsoY + 1 + armA, 2, 6, f.shirt); c.Rect(x, torsoY + 6 + armA, 2, 2, f.skin);
+            c.Rect(x + 12, torsoY + 1 - armA, 2, 6, shirtDark); c.Rect(x + 12, torsoY + 6 - armA, 2, 2, skinDark);
         }
-        if (f == Cast.Mordecai) { c.Rect(x + 4, y - 5, 3, 5, hair); c.Rect(x + 5, y - 7, 2, 2, hair); }
-        if (f == Cast.Rigby) { c.Rect(x + 2, y - 2, 2, 2, hair); c.Rect(x + 8, y - 2, 2, 2, hair); }
-        if (dir == 1) { c.Rect(x + 2, y, 8, 6, hair); return; }
+        else
+        {
+            int ax = x + 6 + (dir == 2 ? armA : -armA);
+            c.Rect(ax, torsoY + 1, 3, 5, shirtDark); c.Rect(ax, torsoY + 6, 3, 2, f.skin);
+        }
+
+        // 5) cabeça
+        c.Rect(x + 3, headY, 8, 9, f.skin);
+        c.Rect(dir == 2 ? x + 3 : x + 9, headY + 1, 2, 8, skinDark);
+        if (dir == 0) { c.Set(x + 2, headY + 4, f.skin); c.Set(x + 11, headY + 4, skinDark); } // orelhas
+        DrawHair(c, f.style, hair, hairLight, x, headY, dir);
+        if (f == Cast.Acostinho) Outfits.Overlay(c, x, headY, torsoY, legY, py, dir);
+        if (dir == 1) { if (f == Cast.Tucao) Guitar(c, x, torsoY); return; }
+
         int ex = dir == 2 ? -1 : dir == 3 ? 1 : 0;
-        if (f.glasses) c.Rect(x + 3 + ex, y + 4, 6, 1, Pal.Black);
-        c.Set(x + 4 + ex, y + 4, Pal.Black); c.Set(x + 7 + ex, y + 4, Pal.Black);
-        if (f == Cast.Acostinho && Photos.Has("acostinho")) c.Rect(x + 3 + ex, y + 4, 6, 1, Pal.Black); // óculos escuros da foto
-        if (f.mustache) c.Rect(x + 4 + ex, y + 6, 4, 1, f.hair);
-        else c.Rect(x + 5 + ex, y + 6, 2, 1, Pal.DarkRed);
+        int eyeY = headY + 4;
+        if (!blink)
+        {
+            if (!side) { c.Set(x + 5 + ex, eyeY, Pal.White); c.Set(x + 8 + ex, eyeY, Pal.White); }
+            c.Set(x + 5 + ex + (side ? 0 : 0), eyeY + (side ? 0 : 1), Pal.Black);
+            c.Set(x + 8 + ex, eyeY + (side ? 0 : 1), Pal.Black);
+        }
+        else { c.Rect(x + 5 + ex, eyeY + 1, 1, 1, skinDark); c.Rect(x + 8 + ex, eyeY + 1, 1, 1, skinDark); }
+        if (side) c.Set(dir == 2 ? x + 2 : x + 11, eyeY + 2, f.skin); // nariz de perfil
+        if (f.glasses) { c.Rect(x + 4 + ex, eyeY, 6, 2, Pal.Black); c.Set(x + 5 + ex, eyeY, new Color32(90, 110, 140, 255)); }
+        if (f.mustache) c.Rect(x + 5 + ex, eyeY + 3, 4, 1, Color32.Lerp(f.hair, Pal.Black, 0.2f));
+        else c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(150, 50, 60, 255));
+        if (f.earrings && dir == 0) { c.Set(x + 2, headY + 6, Pal.Gold); c.Set(x + 11, headY + 6, Pal.Gold); }
+        if (f.blush && dir == 0) { c.Set(x + 4, eyeY + 2, Pal.Pink); c.Set(x + 9, eyeY + 2, Pal.Pink); }
+        Signature(c, f, x, headY, torsoY, legY, py, dir, ex);
+    }
+
+    /// <summary>Traços de cada famoso, tirados da aparência real: barba, tatuagem, uniforme, bicho no ombro.</summary>
+    static void Signature(PixelCanvas c, Face f, int x, int headY, int torsoY, int legY, int py, int dir, int ex)
+    {
+        bool front = dir == 0, side = dir >= 2;
+        int eyeY = headY + 4;
+        void Beard(Color32 col, int rows) { c.Rect(x + 4 + ex, eyeY + 3, 6, rows, col); c.Rect(x + 3 + ex, eyeY + 2, 1, rows, col); c.Rect(x + 10 + ex, eyeY + 2, 1, rows, col); c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(130, 50, 60, 255)); }
+        if (f == Cast.Kratos)
+        {   // tatuagem vermelha da testa ao peito, cavanhaque preto, saiote marrom e faixa no peito
+            c.Rect(x + 5 + ex, headY, 2, 9, new Color32(190, 30, 30, 255));
+            c.Rect(x + 5, torsoY, 2, legY - torsoY - 1, new Color32(190, 30, 30, 255));
+            if (!side) c.Rect(x + 6 + ex, eyeY + 3, 3, 3, new Color32(30, 26, 24, 255));
+            c.Rect(x + 2, legY - 3, 10, 4, new Color32(110, 60, 36, 255));
+            if (front) for (int k = 0; k < 4; k++) c.Set(x + 4 + k * 2, legY + 1, new Color32(110, 60, 36, 255));
+            if (front) for (int k = 0; k < 5; k++) c.Set(x + 3 + k * 2, torsoY + 1 + k, new Color32(90, 60, 40, 255));
+        }
+        else if (f == Cast.Kurt)
+        {   // suéter listrado verde e marrom, jeans rasgado, barba por fazer
+            for (int yy = torsoY + 1; yy < legY - 1; yy += 2) c.Rect(x + 2, yy, 10, 1, new Color32(150, 120, 70, 255));
+            c.Set(x + 4, legY + 3, new Color32(200, 210, 230, 255));
+            if (!side && dir != 1) Beard(new Color32(190, 160, 100, 255), 1);
+        }
+        else if (f == Cast.Chorao)
+        {   // boné preto aba pra trás, regata e braços tatuados, bermuda larga, cavanhaque
+            if (dir != 1) { c.Rect(x + 2, headY - 1, 10, 3, f.accent); c.Rect(x + 3, headY + 2, 8, 1, f.skin); c.Rect(dir == 2 ? x + 3 : x + 9, headY + 2, 2, 1, Color32.Lerp(f.skin, Pal.Black, 0.28f)); }
+            c.Rect(dir == 3 ? x : x + 9, headY + 1, 4, 1, f.accent);
+            var tat = new Color32(40, 60, 90, 255);
+            if (!side) { c.Rect(x, torsoY + 1, 2, 5, f.skin); c.Rect(x + 12, torsoY + 1, 2, 5, f.skin); c.Set(x, torsoY + 2, tat); c.Set(x + 1, torsoY + 4, tat); c.Set(x + 12, torsoY + 3, tat); c.Set(x + 13, torsoY + 1, tat); }
+            c.Rect(x + 2, legY - 1, 10, 5, new Color32(110, 100, 80, 255));
+            if (dir != 1 && !side) c.Rect(x + 6 + ex, eyeY + 3, 2, 2, f.hair);
+        }
+        else if (f == Cast.Madruga)
+        {   // boné de pano azul, camisa social aberta, barba rala; magro (cinto apertado)
+            if (front) { c.Rect(x + 6, torsoY, 2, legY - torsoY - 1, new Color32(220, 220, 210, 255)); }
+            if (!side && dir != 1) { c.Set(x + 4 + ex, eyeY + 4, f.hair); c.Set(x + 9 + ex, eyeY + 4, f.hair); c.Set(x + 7 + ex, eyeY + 5, f.hair); }
+        }
+        else if (f == Cast.Baianinho)
+        {   // boné marinho, camiseta preta com gola verde, cavanhaque, taco na mão
+            if (front) { c.Rect(x + 4, torsoY, 6, 1, new Color32(40, 170, 80, 255)); c.Rect(x + 6, headY - 1, 2, 2, Pal.White); }
+            if (!side && dir != 1) c.Rect(x + 6 + ex, eyeY + 4, 2, 1, f.hair);
+            if (dir != 1) { c.Rect(x + 13, torsoY - 8, 1, 16, new Color32(150, 100, 50, 255)); c.Set(x + 13, torsoY - 9, Pal.White); }
+        }
+        else if (f == Cast.AnaMaria)
+        {   // cabelo platinado arrepiado, batom vermelho, jaqueta jeans e o papagaio verde no ombro
+            if (front) { c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(200, 30, 50, 255)); c.Rect(x + 6, torsoY, 2, legY - torsoY - 1, Pal.White); }
+            int px2 = dir == 2 ? x + 9 : x + 11;
+            var g = new Color32(60, 190, 70, 255);
+            c.Rect(px2, torsoY - 4, 3, 4, g); c.Rect(px2 + 1, torsoY - 6, 2, 2, g);
+            c.Set(px2 + (dir == 2 ? 0 : 2), torsoY - 5, new Color32(250, 200, 40, 255));
+            c.Set(px2 + 1, torsoY - 5, Pal.Black); c.Rect(px2, torsoY, 1, 2, new Color32(30, 120, 220, 255));
+        }
+        else if (f == Cast.Renato)
+        {   // grisalho bronzeado, agasalho de técnico com listra azul-celeste, apito
+            if (!side) { c.Rect(x + 2, torsoY + 3, 10, 1, new Color32(90, 180, 230, 255)); }
+            if (front) { c.Set(x + 7, torsoY + 4, Pal.Gold); c.Set(x + 6, torsoY + 2, new Color32(200, 200, 200, 255)); c.Set(x + 7, torsoY + 3, new Color32(200, 200, 200, 255)); }
+            if (!side && dir != 1) { c.Rect(x + 4 + ex, eyeY - 2, 2, 1, f.hair); c.Rect(x + 8 + ex, eyeY - 2, 2, 1, f.hair); }
+        }
+        else if (f == Cast.Saltitao)
+        {   // iéti cinza de cabelo e barba brancos, camisa do Colorado com gola branca, braços fortes
+            if (dir != 1) Beard(f.hair, 3);
+            if (!side && dir != 1) { c.Rect(x + 4 + ex, eyeY - 1, 2, 1, f.hair); c.Rect(x + 8 + ex, eyeY - 1, 2, 1, f.hair); }
+            if (front) { c.Rect(x + 5, torsoY, 4, 1, Pal.White); c.Rect(x + 3, torsoY + 3, 2, 2, Pal.White); }
+            if (!side) { c.Rect(x - 1, torsoY + 2, 3, 5, f.skin); c.Rect(x + 12, torsoY + 2, 3, 5, Color32.Lerp(f.skin, Pal.Black, 0.25f)); }
+            c.Rect(x + 2, legY, 10, 4, Pal.White);
+        }
+        else if (f == Cast.Acostinho)
+        {   // óculos aviador dourado de lente escura, costeletas e o sorrisão de taxista
+            var gold = new Color32(230, 190, 80, 255); var lens = new Color32(40, 50, 40, 255);
+            if (!side) { c.Rect(x + 3 + ex, eyeY - 1, 8, 1, gold); c.Rect(x + 4 + ex, eyeY, 2, 2, lens); c.Rect(x + 8 + ex, eyeY, 2, 2, lens); c.Set(x + 4 + ex, eyeY, new Color32(120, 140, 110, 255)); c.Set(x + 8 + ex, eyeY, new Color32(120, 140, 110, 255)); }
+            else { c.Rect(dir == 2 ? x + 3 : x + 8, eyeY, 3, 2, lens); c.Rect(dir == 2 ? x + 3 : x + 6, eyeY - 1, 5, 1, gold); }
+            c.Rect(x + 3, headY + 2, 1, 3, f.hair); c.Rect(x + 10, headY + 2, 1, 3, f.hair);
+            if (!side) { c.Rect(x + 6 + ex, eyeY + 3, 3, 1, Pal.White); c.Set(x + 5 + ex, eyeY + 3, new Color32(150, 50, 60, 255)); }
+        }
+        else if (f == Cast.Bebela)
+        {   // cabelão loiro cacheado, boca vermelha, decote com estampa de oncinha
+            c.Rect(x + 1, headY - 2, 12, 3, f.hair); c.Rect(x + 1, headY + 1, 2, 9, f.hair); c.Rect(x + 11, headY + 1, 2, 9, f.hair);
+            for (int k = 0; k < 6; k++) c.Set(x + 2 + k * 2, headY - 2, Color32.Lerp(f.hair, Pal.White, 0.4f));
+            if (!side) c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(220, 30, 60, 255));
+            for (int k = 0; k < 5; k++) c.Set(x + 3 + k * 2, torsoY + 2 + k % 3 * 2, new Color32(120, 40, 80, 255));
+        }
+        else if (f == Cast.Nene)
+        {   // cabelo curto castanho, avental florido de dona de casa
+            if (front) { c.Rect(x + 3, torsoY + 2, 8, legY - torsoY - 1, new Color32(250, 240, 220, 255)); c.Set(x + 5, torsoY + 4, Pal.Pink); c.Set(x + 8, torsoY + 6, Pal.Red); c.Set(x + 6, torsoY + 8, Pal.Pink); }
+            c.Rect(x + 2, legY, 10, 4, f.shirt);
+        }
+        else if (f == Cast.Beicola)
+        {   // beiçola que dá nome, papada, avental e chapéu de pasteleiro
+            if (!side) { c.Rect(x + 5 + ex, eyeY + 3, 4, 2, new Color32(200, 80, 90, 255)); c.Rect(x + 5 + ex, eyeY + 4, 4, 1, new Color32(160, 50, 60, 255)); c.Rect(x + 4, headY + 9, 6, 1, f.skin); }
+            c.Rect(x + 3, headY - 3, 8, 3, Pal.White); c.Rect(x + 2, headY - 1, 10, 1, new Color32(220, 220, 220, 255));
+        }
+        else if (f == Cast.Tucao)
+        {   // cabelo bagunçado, barba rala, camiseta de banda e a guitarra nas costas
+            if (!side) { c.Rect(x + 4 + ex, eyeY + 4, 6, 1, f.hair); c.Set(x + 6, torsoY + 3, Pal.Red); c.Set(x + 7, torsoY + 4, Pal.Red); }
+            Guitar(c, x, torsoY);
+        }
+        else if (f == Cast.Lineuzinho)
+        {   // fiscal sanitário: camisa social, gravata, caneta no bolso, entradas no cabelo
+            if (front) { c.Rect(x + 6, torsoY, 2, 6, Pal.Navy); c.Set(x + 4, torsoY + 2, Pal.Blue); }
+            c.Set(x + 4, headY - 1, f.skin); c.Set(x + 9, headY - 1, f.skin);
+        }
+        else if (f == Cast.Caco)
+        {   // terno escuro, camisa branca, gravata vermelha, topete pra trás
+            if (front) { c.Rect(x + 5, torsoY, 4, 6, Pal.White); c.Rect(x + 6, torsoY + 1, 2, 5, Pal.Red); }
+            c.Rect(x + 3, headY - 2, 7, 1, f.hair);
+        }
+        else if (f == Cast.Raimundo)
+        {   // careca de cabelo branco dos lados, bigodão, paletó e gravata borboleta
+            c.Rect(x + 2, headY + 1, 2, 5, f.hair); c.Rect(x + 10, headY + 1, 2, 5, f.hair);
+            if (!side) c.Rect(x + 4 + ex, eyeY + 3, 6, 1, f.hair);
+            if (front) { c.Rect(x + 5, torsoY, 4, 1, new Color32(200, 30, 40, 255)); c.Set(x + 6, torsoY + 1, Pal.White); c.Set(x + 7, torsoY + 1, Pal.White); }
+        }
+        else if (f == Cast.Mion)
+        {   // cabelo cacheado volumoso, barba cheia grisalha, camiseta preta
+            if (dir != 1) Beard(new Color32(110, 104, 100, 255), 2);
+            if (dir != 1) { c.Set(x + 4 + ex, eyeY + 4, new Color32(200, 200, 196, 255)); c.Set(x + 9 + ex, eyeY + 4, new Color32(200, 200, 196, 255)); }
+            c.Rect(x + 1, headY - 2, 12, 2, f.hair); for (int k = 0; k < 6; k++) c.Set(x + 2 + k * 2, headY - 3, f.hair);
+        }
+    }
+
+    static void Guitar(PixelCanvas c, int x, int torsoY)
+    {
+        var body = new Color32(200, 40, 40, 255);
+        c.Rect(x + 10, torsoY + 4, 4, 4, body); c.Rect(x + 11, torsoY - 4, 1, 8, new Color32(110, 70, 40, 255)); c.Set(x + 11, torsoY - 5, Pal.Black);
+    }
+
+    /// <summary>Mordecai: gaio-azul alto e magro, peito branco, máscara preta, bico cinza e topete.</summary>
+    static void BlueJay(PixelCanvas c, Face f, int px, int py, int dir, float walk)
+    {
+        bool moving = walk > 0; float ph = walk * 10f;
+        int legA = moving ? Mathf.RoundToInt(Mathf.Sin(ph) * 2f) : 0;
+        int bob = moving ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(ph))) : 0;
+        bool blink = Mathf.Repeat(Time.time, 3.1f) < 0.12f;
+        var ol = new Color32(24, 14, 22, 255); var blue = f.skin; var dark = f.hair; var white = new Color32(236, 240, 250, 255); var leg = new Color32(60, 60, 70, 255);
+        int x = px - 6, top = py - 36 - bob;
+        c.Rect(px - 6, py - 1, 12, 2, new Color32(0, 0, 0, 80));
+        // pernas finas e longas, pés de três dedos
+        c.Rect(px - 3 + legA, top + 22, 1, py - top - 23, leg); c.Rect(px + 2 - legA, top + 22, 1, py - top - 23, leg);
+        c.Rect(px - 5 + legA, py - 2, 4, 1, leg); c.Rect(px + 1 - legA, py - 2, 4, 1, leg);
+        // corpo: contorno, azul, peito branco, faixas brancas nas "mãos"
+        c.Rect(x + 1, top + 9, 10, 14, ol); c.Rect(x + 2, top + 10, 8, 12, blue);
+        if (dir != 1) c.Rect(x + 4, top + 10, 4, 10, white);
+        c.Rect(x + 2, top + 20, 8, 2, dark);
+        int armA = moving ? Mathf.RoundToInt(Mathf.Sin(ph) * 1.5f) : 0;
+        c.Rect(x, top + 11 + armA, 2, 9, blue); c.Rect(x + 10, top + 11 - armA, 2, 9, dark);
+        c.Rect(x, top + 16 + armA, 2, 1, white); c.Rect(x + 10, top + 16 - armA, 2, 1, white);
+        // cabeça com topete
+        c.Rect(x + 1, top + 1, 10, 9, ol); c.Rect(x + 2, top + 2, 8, 7, blue);
+        c.Rect(x + 5, top - 4, 3, 6, blue); c.Rect(x + 6, top - 6, 2, 3, blue); c.Rect(x + 4, top - 2, 1, 3, blue);
+        if (dir == 1) return;
+        int fx = dir == 2 ? -2 : dir == 3 ? 2 : 0;
+        c.Rect(x + 2 + fx, top + 4, 8, 2, Pal.Black); // máscara
+        if (!blink) { c.Rect(x + 3 + fx, top + 3, 2, 3, Pal.White); c.Rect(x + 7 + fx, top + 3, 2, 3, Pal.White); c.Set(x + 4 + fx, top + 4, Pal.Black); c.Set(x + 7 + fx, top + 4, Pal.Black); }
+        var beak = new Color32(70, 74, 84, 255);
+        if (dir == 2) c.Rect(x - 4, top + 6, 6, 2, beak);
+        else if (dir == 3) c.Rect(x + 10, top + 6, 6, 2, beak);
+        else { c.Rect(x + 4, top + 6, 4, 2, beak); c.Set(x + 5, top + 8, beak); }
+    }
+
+    /// <summary>Rigby: guaxinim baixinho, marrom, máscara preta com olhos grandes, rabo listrado.</summary>
+    static void Raccoon(PixelCanvas c, Face f, int px, int py, int dir, float walk)
+    {
+        bool moving = walk > 0; float ph = walk * 12f;
+        int legA = moving ? Mathf.RoundToInt(Mathf.Sin(ph) * 1.5f) : 0;
+        int bob = moving ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(ph))) : 0;
+        var ol = new Color32(24, 14, 22, 255); var fur = f.skin; var dark = f.hair; var belly = new Color32(196, 170, 130, 255);
+        int x = px - 6, top = py - 20 - bob;
+        c.Rect(px - 6, py - 1, 12, 2, new Color32(0, 0, 0, 80));
+        // rabo listrado balançando
+        int tw = Mathf.RoundToInt(Mathf.Sin(Time.time * 4f) * 1.5f);
+        int tx = dir == 3 ? x - 4 : x + 10;
+        for (int k = 0; k < 7; k++) c.Rect(tx + (k > 3 ? tw : 0), top + 14 - k * 2, 4, 2, k % 2 == 0 ? fur : dark);
+        // pernas e corpo
+        c.Rect(px - 3 + legA, py - 4, 2, 3, dark); c.Rect(px + 1 - legA, py - 4, 2, 3, dark);
+        c.Rect(x + 1, top + 8, 10, 9, ol); c.Rect(x + 2, top + 9, 8, 7, fur);
+        if (dir != 1) c.Rect(x + 4, top + 10, 4, 6, belly);
+        c.Rect(x, top + 10, 2, 4, fur); c.Rect(x + 10, top + 10, 2, 4, dark);
+        // cabeça com orelhas e focinho
+        c.Rect(x + 1, top, 10, 9, ol); c.Rect(x + 2, top + 1, 8, 7, fur);
+        c.Rect(x + 2, top - 2, 2, 3, dark); c.Rect(x + 8, top - 2, 2, 3, dark);
+        if (dir == 1) { c.Rect(x + 2, top + 3, 8, 1, dark); return; }
+        int fx = dir == 2 ? -1 : dir == 3 ? 1 : 0;
+        c.Rect(x + 2 + fx, top + 2, 8, 3, Pal.Black);
+        bool blink = Mathf.Repeat(Time.time + 1.3f, 2.9f) < 0.12f;
+        if (!blink) { c.Rect(x + 3 + fx, top + 2, 2, 2, Pal.White); c.Rect(x + 7 + fx, top + 2, 2, 2, Pal.White); c.Set(x + 4 + fx, top + 3, Pal.Black); c.Set(x + 7 + fx, top + 3, Pal.Black); }
+        c.Rect(x + 4 + fx * 3, top + 5, 4, 2, belly); c.Rect(x + 5 + fx * 4, top + 5, 2, 1, Pal.Black);
+        c.Set(x + 6 + fx * 3, top + 7, new Color32(200, 60, 70, 255));
+    }
+
+    static void DrawHair(PixelCanvas c, HairStyle style, Color32 hair, Color32 light, int x, int y, int dir)
+    {
+        bool back = dir == 1;
+        switch (style)
+        {
+            case HairStyle.Bald:
+                c.Rect(x + 3, y + 3, 1, 3, hair); c.Rect(x + 10, y + 3, 1, 3, hair);
+                c.Set(x + 5, y + 1, Color32.Lerp(hair, Pal.White, 0.8f));
+                if (back) c.Rect(x + 3, y + 5, 8, 2, hair);
+                break;
+            case HairStyle.Curly:
+                c.Rect(x + 2, y - 1, 10, 4, hair); c.Rect(x + 2, y + 3, 2, 6, hair); c.Rect(x + 10, y + 3, 2, 6, hair);
+                for (int k = 0; k < 5; k++) c.Set(x + 3 + k * 2, y - 1, light);
+                if (back) c.Rect(x + 3, y, 8, 8, hair);
+                break;
+            case HairStyle.Bun:
+                c.Rect(x + 3, y, 8, 3, hair); c.Rect(x + 5, y - 3, 4, 3, hair); c.Set(x + 6, y - 3, light);
+                if (back) c.Rect(x + 3, y, 8, 6, hair);
+                break;
+            case HairStyle.Cap:
+                c.Rect(x + 2, y - 1, 10, 4, hair); c.Rect(x + 3, y - 1, 3, 1, light);
+                if (!back) c.Rect(dir == 2 ? x : dir == 3 ? x + 9 : x + 3, y + 2, dir >= 2 ? 5 : 8, 1, Color32.Lerp(hair, Pal.Black, 0.35f));
+                if (back) c.Rect(x + 3, y + 3, 8, 3, Color32.Lerp(hair, Pal.Black, 0.2f));
+                break;
+            case HairStyle.Spiky:
+                c.Rect(x + 3, y - 1, 8, 3, hair);
+                for (int k = 0; k < 4; k++) { c.Rect(x + 3 + k * 2, y - 3 - k % 2, 1, 3, hair); c.Set(x + 3 + k * 2, y - 3 - k % 2, light); }
+                c.Rect(x + 2, y + 1, 1, 4, hair); c.Rect(x + 11, y + 1, 1, 4, hair);
+                if (back) c.Rect(x + 3, y, 8, 6, hair);
+                break;
+            case HairStyle.Swept:
+                c.Rect(x + 2, y - 2, 10, 4, hair); c.Rect(x + 1, y - 1, 2, 3, hair); c.Rect(x + 11, y - 1, 2, 3, hair);
+                c.Rect(x + 3, y - 2, 6, 1, light); c.Rect(x + 2, y + 2, 1, 4, hair); c.Rect(x + 11, y + 2, 1, 4, hair);
+                if (back) c.Rect(x + 3, y, 8, 7, hair);
+                break;
+            case HairStyle.Long:
+                c.Rect(x + 2, y - 1, 10, 3, hair); c.Rect(x + 2, y + 2, 2, 9, hair); c.Rect(x + 10, y + 2, 2, 9, hair);
+                c.Rect(x + 4, y - 1, 4, 1, light);
+                if (back) c.Rect(x + 3, y, 8, 11, hair);
+                break;
+            case HairStyle.Slick:
+                c.Rect(x + 3, y - 1, 8, 3, hair); c.Rect(x + 3, y - 1, 3, 1, light); c.Rect(x + 2, y + 1, 1, 4, hair); c.Rect(x + 11, y + 1, 1, 4, hair);
+                if (back) c.Rect(x + 3, y, 8, 7, hair);
+                break;
+            default:
+                c.Rect(x + 3, y - 1, 8, back ? 7 : 3, hair); c.Set(x + 4, y - 1, light);
+                if (!back) { c.Set(x + 3, y + 2, hair); c.Set(x + 10, y + 2, hair); }
+                break;
+        }
     }
 
     void DrawHud(PixelCanvas c)

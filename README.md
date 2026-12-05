@@ -44,7 +44,7 @@ O duelo de guitarra usa as teclas D F J K ou as setas, em 3 músicas originais.
 
 ## Copacabana, elenco e roupas
 
-Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, disputado em 3 fases no Botequim da Orla, em Copacabana. Na orla estão o calçadão de ondas, a praia, o brechó, o salão de sinuca, o estúdio e o **Maracanã**. O ônibus vai e volta entre o bairro e Copacabana a qualquer momento.
+Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, disputado em 4 fases no Botequim da Orla (Ana Maria Braga, Renato Gaúcho, Saltitão Colorado e o chefão Marcos Mion), em Copacabana. Na orla estão o calçadão de ondas, a praia, o brechó, o salão de sinuca, o estúdio e o **Maracanã**. O ônibus vai e volta entre o bairro e Copacabana a qualquer momento.
 
 **Elenco jogável:** cada rival vencido vira personagem jogável, com uma habilidade única. Escolha quem joga no modo treino (tecla C) e no estadual.
 
@@ -111,7 +111,7 @@ Nada de assets externos: sprites, cenários, fonte bitmap, trilha de samba e efe
 ## Bairro, táxi e tacos
 - Entre as partidas você anda pelo bairro: casa, pastelaria, bar (próxima partida), loja de tacos e oficina. Alguns personagens dão poderes.
 - O táxi estacionado abre um turno de corridas: W/S troca de faixa, A/D freia e acelera; passe devagar na faixa de cima perto de quem acena. O que ganhar vai para a caixinha.
-- Com a caixinha você compra tacos na loja: mira longa, força mais precisa, efeito em dobro ou tacada mais forte.
+- Com a caixinha você compra tacos em duas lojas (bairro e orla), com barras de MIRA, FORÇA, EFEITO e CONTROLE. Alguns tacos só saem como prêmio (Lendário do Baianinho, Campeão Estadual).
 - Esc pausa; o progresso é salvo ao chegar no bairro.
 
 ## Retratos por foto

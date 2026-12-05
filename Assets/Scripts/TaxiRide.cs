@@ -82,7 +82,7 @@ public class TaxiRide : IScreen, IPausable
         spawnCar -= dt;
         if (spawnCar <= 0)
         {
-            spawnCar = Random.Range(0.7f, 1.6f) * (90f / Mathf.Max(speed, 40));
+            spawnCar = Random.Range(0.7f, 1.6f) * (90f / Mathf.Max(speed, 40)) * (Mission ? 2f : 1f); // missão: trânsito mais leve
             int kind = Random.Range(0, 4);
             cars.Add(new Car { x = 340, lane = Random.Range(0, 3), kind = kind, speed = kind == 3 ? 0 : Random.Range(20, 60) });
         }
@@ -151,7 +151,7 @@ public class TaxiRide : IScreen, IPausable
 
     void Crash(Car car)
     {
-        invuln = 1.2f; shake = 1f; hits++;
+        invuln = Mission ? 2f : 1.2f; shake = 1f; hits++;
         speed = 20;
         if (Mission)
         {
@@ -308,8 +308,8 @@ public class TaxiMission
     public Face passenger;
     public string destination, crashLine, successLine, successSub, failTitle;
     public string[] lines;
-    public float distance = 9000f, time = 80f;
-    public int maxHits = 5;
+    public float distance = 7000f, time = 100f;
+    public int maxHits = 8;
     public System.Action<PixelCanvas, float> drawArrival;
 
     public static TaxiMission Acapulco => new TaxiMission
@@ -331,7 +331,7 @@ public class TaxiMission
 
     public static TaxiMission Estudio => new TaxiMission
     {
-        passenger = Cast.Chorao, destination = "ESTUDIO", distance = 10000f, time = 75f, maxHits = 4,
+        passenger = Cast.Chorao, destination = "ESTUDIO", distance = 7500f, time = 100f, maxHits = 7,
         lines = new[]
         {
             "CHORAO: ACELERA, TAXISTA! A BANDA TA ESPERANDO!",

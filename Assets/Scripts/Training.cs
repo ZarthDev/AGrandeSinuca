@@ -11,7 +11,7 @@ public class Training : IScreen
     {
         (Cast.Tucao, 0.09f, 30), (Cast.Lineuzinho, 0.065f, 25), (Cast.Caco, 0.048f, 22),
         (Cast.Raimundo, 0.034f, 19), (Cast.Paulao, 0.02f, 16), (Cast.Mordecai, 0.04f, 22),
-        (Cast.Kratos, 0.025f, 18), (Cast.Malandro, 0.03f, 20), (Cast.Celeste, 0.022f, 18), (Cast.ReiOrla, 0.014f, 15), (Cast.Baianinho, 0.01f, 15),
+        (Cast.Kratos, 0.025f, 18), (Cast.AnaMaria, 0.03f, 20), (Cast.Renato, 0.024f, 18), (Cast.Saltitao, 0.018f, 17), (Cast.Mion, 0.012f, 15), (Cast.Baianinho, 0.01f, 15),
     };
 
     Face player = Cast.Acostinho;

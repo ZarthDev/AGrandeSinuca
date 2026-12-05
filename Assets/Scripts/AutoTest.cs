@@ -111,6 +111,12 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(1.5f); Shot("25-estudio");
         Game.I.SetScreen(new Cutscene(Story.KratosAparece, () => { }));
         yield return new WaitForSeconds(2.5f); Shot("26-kratos");
+        Game.I.SetScreen(new CueShop(() => { }, 1));
+        yield return new WaitForSeconds(0.5f); Shot("28-tacos-orla");
+        Game.I.SetScreen(new MainMenu());
+        yield return new WaitForSeconds(0.3f);
+        Game.I.SetScreen(new Cutscene(Story.EstadualBefore(3), () => { }));
+        yield return new WaitForSeconds(2.5f); Shot("29-mion");
         Game.I.SetScreen(new Cutscene(Story.Chegada, () => { }));
         yield return new WaitForSeconds(2.5f); Shot("27-chegada");
         Game.I.SetScreen(new Training());

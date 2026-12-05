@@ -10,7 +10,7 @@ public class Outfit
     public Hat hat;
 }
 
-public enum Pattern { Plain, Floral, Suit, Collar, Tank, Bare }
+public enum Pattern { Retro, Plain, Floral, Suit, Collar, Tank, Bare }
 public enum Hat { None, Cap, Straw }
 
 /// <summary>Guarda-roupa do Acostinho: roupas compradas com a caixinha e a roupa em uso.</summary>
@@ -18,8 +18,8 @@ public static class Outfits
 {
     public static readonly Outfit[] All =
     {
-        new Outfit { name = "CAMISA LARANJA", desc = "A de sempre. Cheiro de taxi novo.", price = 0,
-            shirt = new Color32(226, 96, 60, 255), pants = new Color32(50, 60, 110, 255) },
+        new Outfit { name = "CAMISA ESTAMPADA", desc = "Marrom de losangos e calca mostarda. A de sempre.", price = 0,
+            shirt = new Color32(120, 62, 30, 255), pants = new Color32(214, 170, 60, 255), pattern = Pattern.Retro },
         new Outfit { name = "CAMISA FLORIDA", desc = "Estampa de gringo em Copacabana.", price = 40,
             shirt = new Color32(60, 140, 210, 255), pants = new Color32(230, 220, 190, 255), pattern = Pattern.Floral },
         new Outfit { name = "CAMISA CANARINHO", desc = "Amarela com gola verde. Dia de jogo.", price = 80,
@@ -73,35 +73,48 @@ public static class Outfits
     }
 
     /// <summary>Detalhes da roupa por cima do boneco 12x22 (estampa, gola, terno, chapéu).</summary>
-    public static void Overlay(PixelCanvas c, int x, int y, int dir, int step)
+    /// <summary>Estampa e chapéu da roupa atual sobre o boneco 14x26 (coordenadas do WalkerBody).</summary>
+    public static void Overlay(PixelCanvas c, int x, int headY, int torsoY, int legY, int py, int dir)
     {
         var o = Current;
+        bool front = dir == 0, side = dir >= 2;
         switch (o.pattern)
         {
+            case Pattern.Retro:
+                var dia = new Color32(220, 170, 90, 255); var dot = new Color32(60, 30, 16, 255);
+                for (int yy = torsoY + 1; yy < legY - 1; yy += 3)
+                    for (int xx = x + 3 + (yy / 3 % 2); xx < x + 12; xx += 3) { c.Set(xx, yy, dia); c.Set(xx, yy + 1, dot); }
+                if (!side) { c.Set(x, torsoY + 2, dia); c.Set(x + 1, torsoY + 4, dia); c.Set(x + 12, torsoY + 3, dia); c.Set(x + 13, torsoY + 1, dia); }
+                if (front) { c.Rect(x + 6, torsoY, 2, 3, new Color32(222, 160, 110, 255)); c.Set(x + 5, torsoY, dia); c.Set(x + 8, torsoY, dia); }
+                c.Rect(x + 2, legY - 1, 10, 1, new Color32(90, 50, 24, 255)); if (front) c.Set(x + 7, legY - 1, Pal.Gold);
+                var sw = new Color32(250, 220, 140, 255);
+                for (int yy = legY + 1; yy < py - 3; yy += 2) { c.Set(x + 4, yy, sw); c.Set(x + 9, yy + 1, sw); }
+                break;
             case Pattern.Floral:
-                c.Set(x + 2, y + 10, Pal.Pink); c.Set(x + 7, y + 11, Pal.Yellow); c.Set(x + 4, y + 13, Pal.Yellow); c.Set(x + 9, y + 13, Pal.Pink);
+                c.Set(x + 3, torsoY + 2, Pal.Pink); c.Set(x + 8, torsoY + 3, Pal.Yellow); c.Set(x + 5, torsoY + 5, Pal.Yellow); c.Set(x + 10, torsoY + 6, Pal.Pink); c.Set(x + 4, torsoY + 7, Pal.Pink);
                 break;
             case Pattern.Collar:
-                c.Rect(x + 4, y + 9, 4, 1, Pal.Green); c.Rect(x + 1, y + 9, 2, 1, Pal.Green); c.Rect(x + 9, y + 9, 2, 1, Pal.Green);
+                if (!side) c.Rect(x + 4, torsoY, 6, 1, Pal.Green);
+                c.Rect(x, torsoY + 1, 2, 1, Pal.Green); c.Rect(x + 12, torsoY + 1, 2, 1, Pal.Green);
                 break;
             case Pattern.Suit:
-                c.Rect(x + 5, y + 9, 2, 5, Pal.White); c.Set(x + 5, y + 10, Pal.Red); c.Set(x + 5, y + 11, Pal.Red);
+                if (front) { c.Rect(x + 5, torsoY, 4, 6, Pal.White); c.Rect(x + 6, torsoY + 1, 2, 5, Pal.Red); }
                 break;
             case Pattern.Tank:
-                c.Rect(x + 1, y + 9, 2, 3, Pal.Skin); c.Rect(x + 9, y + 9, 2, 3, Pal.Skin);
+                if (!side) { c.Rect(x, torsoY + 1, 2, 5, Pal.Skin); c.Rect(x + 12, torsoY + 1, 2, 5, Pal.Skin); }
                 break;
             case Pattern.Bare:
-                c.Rect(x + 4, y + 11, 1, 1, Pal.SkinDark); c.Rect(x + 7, y + 11, 1, 1, Pal.SkinDark);
+                if (front) { c.Set(x + 5, torsoY + 3, Pal.SkinDark); c.Set(x + 8, torsoY + 3, Pal.SkinDark); }
                 break;
         }
         switch (o.hat)
         {
             case Hat.Cap:
-                c.Rect(x + 2, y - 1, 8, 3, Pal.Red); c.Rect(dir == 2 ? x : x + 6, y + 1, 5, 1, Pal.DarkRed);
+                c.Rect(x + 2, headY - 1, 10, 4, Pal.Red); if (dir != 1) c.Rect(dir == 2 ? x : dir == 3 ? x + 9 : x + 3, headY + 2, dir >= 2 ? 5 : 8, 1, Pal.DarkRed);
                 break;
             case Hat.Straw:
-                c.Rect(x, y + 1, 12, 1, new Color32(220, 190, 110, 255)); c.Rect(x + 2, y - 2, 8, 3, new Color32(236, 206, 120, 255));
-                c.Rect(x + 2, y, 8, 1, Pal.Red);
+                c.Rect(x, headY + 1, 14, 1, new Color32(220, 190, 110, 255)); c.Rect(x + 2, headY - 3, 10, 4, new Color32(236, 206, 120, 255));
+                c.Rect(x + 2, headY, 10, 1, Pal.Red);
                 break;
         }
     }

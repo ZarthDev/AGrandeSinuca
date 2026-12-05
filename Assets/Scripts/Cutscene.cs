@@ -309,8 +309,8 @@ public static class Story
     public static List<Beat> Chegada => new List<Beat>
     {
         new Beat(Bg.Beach, A, null, A, "Copacabana! O mar, o calcadao de ondinha, o Cristo la de longe... e eu de taxi!"),
-        new Beat(Bg.Beach, A, Cast.ReiOrla, Cast.ReiOrla, "Ih, olha o taxista do suburbio. Aqui na orla quem manda no taco e o Rei da Orla, meu camarada."),
-        new Beat(Bg.Beach, A, Cast.ReiOrla, A, "Rei? Eu sou campeao do bairro. Me ve uma mesa que eu te mostro a coroa."),
+        new Beat(Bg.Beach, A, Cast.Mion, Cast.Mion, "Olha so quem chegou! O campeao do suburbio! Eu sou o apresentador e o campeao atual do estadual. Te vejo na final... se voce chegar!"),
+        new Beat(Bg.Beach, A, Cast.Mion, A, "Pode separar o microfone, Mion. Na final quem vai falar e o taco."),
         new Beat(Bg.Beach, A, null, null, "DICA: o Botequim da Orla sedia o estadual. Ha missoes pela orla (TAB). O onibus leva de volta ao bairro."),
     };
 
@@ -323,20 +323,24 @@ public static class Story
     public static List<Beat> EstadualBefore(int i)
     {
         var rival = Game.Estadual[i].rival;
-        string line = i == 0 ? "Malandro que e malandro nao corre, taxista. Ginga. Bora ver tua ginga na mesa."
-            : i == 1 ? "Querido, eu jogo sinuca desde que o Leblon era mato. Tente nao sujar o pano."
-            : "A orla e minha ha vinte anos. Hoje o taxi vai voltar pro suburbio de reboque.";
+        string line = i == 0 ? "Bom dia, taxista! Hoje no cardapio: sinuca ao ponto, com uma pitada de humilhacao. Vamos cozinhar?"
+            : i == 1 ? "Taxista, no meu tempo eu jogava melhor que todo mundo. Na sinuca tambem. Pode perguntar pra qualquer um."
+            : i == 2 ? "(O Saltitao pula tres vezes, bate no peito e aponta pro taco. Nao diz nada. Nem precisa.)"
+            : "Senhoras e senhores, a GRANDE FINAL! E o desafiante e... um taxista! Sera que ele aguenta a pressao do palco?";
         return new List<Beat>
         {
             new Beat(Bg.Beach, A, rival, null, "CAMPEONATO ESTADUAL - " + Game.Estadual[i].title),
             new Beat(Bg.Bar, A, rival, rival, line),
-            new Beat(Bg.Bar, A, rival, A, i == 2 ? "Coroa de rei se troca, meu irmao. Bandeira dois!" : "Vamos nessa. O taximetro ta rodando."),
+            new Beat(Bg.Bar, A, rival, A, i == 3 ? "Aguento sim, Mion. Taxista vive sob pressao: a do pneu e a da sogra." : "Vamos nessa. O taximetro ta rodando."),
         };
     }
 
     public static List<Beat> EstadualAfter(int i) => new List<Beat>
     {
-        new Beat(Bg.Bar, A, Game.Estadual[i].rival, Game.Estadual[i].rival, i == 0 ? "Ginga boa, taxista. Respeito." : "Hmpf. Sorte de principiante."),
+        new Beat(Bg.Bar, A, Game.Estadual[i].rival, Game.Estadual[i].rival, i == 0 ? "Perdi, mas a receita foi boa! Volta aqui que eu faco um bolo pra comemorar."
+            : i == 1 ? "Hoje o adversario teve sorte. So isso. No meu tempo..."
+            : i == 2 ? "(O Saltitao abaixa a cabeca e da um abraco de urso no taxista. Esportividade.)"
+            : "Que final! Eu perdi o titulo, mas ganhei um amigo. E um programa novo: 'O Taxista Campeao'!"),
         new Beat(Bg.Beach, A, null, A, "Mais uma! Premio na caixinha: R$ " + Game.Estadual[i].prize + "."),
     };
 
@@ -348,7 +352,7 @@ public static class Story
 
     public static List<Beat> EstadualEnding => new List<Beat>
     {
-        new Beat(Bg.Bar, A, Cast.ReiOrla, Cast.ReiOrla, "Perdi a coroa... pra um taxista do suburbio. A orla nunca mais sera a mesma."),
+        new Beat(Bg.Bar, A, Cast.Mion, Cast.Mion, "Atencao, Brasil! O novo campeao estadual de sinuca e um taxista do suburbio! Que historia!"),
         new Beat(Bg.Beach, A, Cast.Bebela, Cast.Bebela, "CAMPEAO ESTADUAL! Amor, voce e o maior taxista-atleta do Rio de Janeiro!"),
         new Beat(Bg.Beach, A, Cast.Nene, Cast.Nene, "Meu genro na televisao! Vou contar pra rua inteira. Duas vezes."),
         new Beat(Bg.Beach, A, null, A, "E agora? Brasileiro? Mundial? Primeiro, um pastel do Beicola."),

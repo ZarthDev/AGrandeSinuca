@@ -10,6 +10,13 @@ public class CueInfo
     public float powerSpeed = 1f; // velocidade da barra de força (menor = mais preciso)
     public float spinMul = 1f;
     public float powerMul = 1f;
+    public int shop;              // 0: Seu Juju (bairro), 1: Tacos da Orla, -1: prêmio (não está à venda)
+
+    // atributos de 0 a 1 para as barras da loja
+    public float Aim => Mathf.Clamp01(aimBonus / 180f);
+    public float Power => Mathf.Clamp01((powerMul - 1f) / 0.4f);
+    public float Spin => Mathf.Clamp01((spinMul - 1f) / 1.5f);
+    public float Control => Mathf.Clamp01((1f - powerSpeed) / 0.45f);
 }
 
 public static class Cues
@@ -26,9 +33,25 @@ public static class Cues
             shaft = Pal.Gold, butt = Pal.DarkRed, tip = Pal.Gold, spinMul = 2f },
         new CueInfo { name = "TACO BANDEIRA 2", desc = "Tacada 20% mais forte e mira longa.", price = 400,
             shaft = Pal.Red, butt = Pal.White, tip = Pal.Yellow, powerMul = 1.2f, aimBonus = 40 },
-        new CueInfo { name = "TACO LENDARIO DO BAIANINHO", desc = "Mira longa, forca precisa e efeito em dobro.", price = -1,
+        new CueInfo { name = "TACO LENDARIO DO BAIANINHO", desc = "Premio: vencer o Baianinho de Maua.", price = -1, shop = -1,
             shaft = new Color32(30, 30, 34, 255), butt = Pal.Gold, tip = Pal.White, aimBonus = 140, powerSpeed = 0.7f, spinMul = 2f, powerMul = 1.2f },
+        // Tacos da Orla (Copacabana)
+        new CueInfo { name = "TACO CALCADAO", desc = "Ondinhas no cabo. Mira longa e firme.", price = 180, shop = 1,
+            shaft = Pal.White, butt = Pal.Black, tip = Pal.Cyan, aimBonus = 100, powerSpeed = 0.85f },
+        new CueInfo { name = "TACO PAO DE ACUCAR", desc = "Efeito absurdo: a branca faz curva.", price = 260, shop = 1,
+            shaft = new Color32(120, 170, 120, 255), butt = new Color32(60, 100, 70, 255), tip = Pal.White, spinMul = 2.5f, aimBonus = 50 },
+        new CueInfo { name = "TACO MARACANA", desc = "Forca de chute de fora da area.", price = 340, shop = 1,
+            shaft = Pal.Yellow, butt = Pal.Green, tip = Pal.Blue, powerMul = 1.35f, spinMul = 1.3f },
+        new CueInfo { name = "TACO CRISTO REDENTOR", desc = "Bracos abertos: mira enorme, forca calma.", price = 450, shop = 1,
+            shaft = new Color32(230, 230, 220, 255), butt = new Color32(170, 170, 160, 255), tip = Pal.Gold, aimBonus = 180, powerSpeed = 0.6f },
+        new CueInfo { name = "TACO PRAIA DE COPA", desc = "Tudo bom ao mesmo tempo. Caro como a orla.", price = 520, shop = 1,
+            shaft = new Color32(240, 210, 150, 255), butt = new Color32(40, 120, 200, 255), tip = Pal.Pink, aimBonus = 120, powerMul = 1.25f, spinMul = 1.8f, powerSpeed = 0.8f },
+        new CueInfo { name = "TACO DO CAMPEAO ESTADUAL", desc = "Premio: vencer o Marcos Mion na final.", price = -1, shop = -1,
+            shaft = Pal.Gold, butt = Pal.Purple, tip = Pal.White, aimBonus = 160, powerMul = 1.3f, spinMul = 2f, powerSpeed = 0.7f },
     };
+
+    /// <summary>Taco dado ao campeão estadual.</summary>
+    public const int Champion = 11;
 
     /// <summary>Índice do taco que só se ganha vencendo o Baianinho (não está à venda).</summary>
     public const int Legendary = 5;

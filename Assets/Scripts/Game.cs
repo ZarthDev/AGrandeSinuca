@@ -33,9 +33,10 @@ public class Game : MonoBehaviour
     /// <summary>Campeonato estadual, no Botequim da Orla em Copacabana (liberado após o bairro).</summary>
     public static readonly StageInfo[] Estadual =
     {
-        new StageInfo { title = "QUARTAS: MALANDRO DA LAPA", rival = Cast.Malandro, cpuError = 0.03f, shotClock = 20, prize = 200 },
-        new StageInfo { title = "SEMI: DONA CELESTE DO LEBLON", rival = Cast.Celeste, cpuError = 0.022f, shotClock = 18, prize = 300 },
-        new StageInfo { title = "FINAL: REI DA ORLA", rival = Cast.ReiOrla, cpuError = 0.014f, shotClock = 15, prize = 500 },
+        new StageInfo { title = "OITAVAS: ANA MARIA BRAGA", rival = Cast.AnaMaria, cpuError = 0.03f, shotClock = 20, prize = 200 },
+        new StageInfo { title = "QUARTAS: RENATO GAUCHO", rival = Cast.Renato, cpuError = 0.024f, shotClock = 18, prize = 250 },
+        new StageInfo { title = "SEMI: SALTITAO COLORADO", rival = Cast.Saltitao, cpuError = 0.018f, shotClock = 17, prize = 300 },
+        new StageInfo { title = "FINAL: MARCOS MION", rival = Cast.Mion, cpuError = 0.012f, shotClock = 15, prize = 600 },
     };
 
     public static readonly StageInfo[] Stages =
@@ -115,6 +116,8 @@ public class Game : MonoBehaviour
         TaxiCash = PlayerPrefs.GetInt("taxi", 0);
         OwnedCues = PlayerPrefs.GetInt("cues", 1) | 1;
         EquippedCue = PlayerPrefs.GetInt("cue", 0);
+        foreach (var field in typeof(Cast).GetFields())
+            if (field.GetValue(null) is Face face) Photos.ApplyLook(face);
         Outfits.Load();
     }
 
@@ -204,7 +207,12 @@ public class Game : MonoBehaviour
         AddTaxiCash(Estadual[i].prize);
         SetEstadualStage(i + 1);
         var beats = Story.EstadualAfter(i);
-        if (i + 1 >= Estadual.Length) beats.AddRange(Story.EstadualEnding);
+        if (i + 1 >= Estadual.Length)
+        {
+            GrantCue(Cues.Champion);
+            beats.AddRange(Story.EstadualEnding);
+            beats.Insert(beats.Count - 1, new Beat(Bg.Beach, Cast.Acostinho, null, null, "PREMIO: " + Cues.All[Cues.Champion].name + " (ja equipado)."));
+        }
         SetScreen(new Cutscene(beats, () => SetScreen(new Copacabana())));
     }
 

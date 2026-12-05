@@ -12,3 +12,8 @@ rigby 0.48
 kratos 0.77
 kurt 0.68
 chorao 0.70
+anamaria 0.63
+renato 0.85
+saltitao 0.73
+mion 0.74
+baianinho 0.58

@@ -47,6 +47,45 @@ public static class Photos
             }
     }
 
+    /// <summary>
+    /// Média de cor de um retângulo da foto (frações de 0 a 1, medidas a partir do topo).
+    /// Usada para os bonecos de rua terem o cabelo, a pele e a roupa da foto.
+    /// </summary>
+    static Color32 Average(Entry e, float x0, float y0, float x1, float y1)
+    {
+        long r = 0, g = 0, b = 0, n = 0;
+        int ax = (int)(x0 * e.w), bx = (int)(x1 * e.w);
+        int ay = (int)((1 - y1) * e.h), by = (int)((1 - y0) * e.h); // textura de baixo para cima
+        for (int y = ay; y < by; y += 2)
+            for (int x = ax; x < bx; x += 2)
+            {
+                var p = e.src[y * e.w + x];
+                r += p.r; g += p.g; b += p.b; n++;
+            }
+        if (n == 0) return Pal.Gray;
+        return new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 255);
+    }
+
+    static Color32 Punch(Color32 c)
+    {
+        Color.RGBToHSV(c, out var h, out var sat, out var v);
+        return Color.HSVToRGB(h, Mathf.Clamp01(sat * 1.3f), Mathf.Clamp01(v * 1.08f));
+    }
+
+    /// <summary>Copia cabelo, pele e roupa da foto para o boneco do personagem.</summary>
+    public static void ApplyLook(Face f)
+    {
+        if (!Has(f.id) || f.handmade) return;
+        var e = entries[f.id];
+        var skin = Punch(Average(e, 0.38f, 0.46f, 0.62f, 0.58f));
+        var hair = Punch(Average(e, 0.35f, 0.03f, 0.65f, 0.12f));
+        var shirt = Punch(Average(e, 0.30f, 0.92f, 0.70f, 0.99f));
+        f.skin = skin;
+        if (f.style == HairStyle.Cap) f.accent = hair;
+        else if (f.style != HairStyle.Bald) f.hair = hair;
+        if (f != Cast.Acostinho) f.shirt = shirt;
+    }
+
     public static bool Has(string id)
     {
         if (entries == null) LoadAll();
