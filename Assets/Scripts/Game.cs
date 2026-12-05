@@ -28,9 +28,9 @@ public class Game : MonoBehaviour
 
     public static readonly StageInfo[] Stages =
     {
-        new StageInfo { title = "OITAVAS: TUCAO", rival = Cast.Tucao, fichas = 6, shotClock = 25, prize = 300 },
-        new StageInfo { title = "SEMIFINAL: LINEUZINHO", rival = Cast.Lineuzinho, fichas = 5, shotClock = 18, prize = 500 },
-        new StageInfo { title = "FINAL: PAULAO DA KOMBI", rival = Cast.Paulao, fichas = 4, shotClock = 12, prize = 700 },
+        new StageInfo { title = "OITAVAS: TUCAO", rival = Cast.Tucao, cpuError = 0.09f, shotClock = 30, prize = 300 },
+        new StageInfo { title = "SEMIFINAL: LINEUZINHO", rival = Cast.Lineuzinho, cpuError = 0.05f, shotClock = 22, prize = 500 },
+        new StageInfo { title = "FINAL: PAULAO DA KOMBI", rival = Cast.Paulao, cpuError = 0.022f, shotClock = 16, prize = 700 },
     };
 
     IScreen screen;
@@ -41,7 +41,7 @@ public class Game : MonoBehaviour
     static void Boot()
     {
         if (I != null) return;
-        foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(cam.gameObject);
+        foreach (var cam in Object.FindObjectsByType<Camera>()) Destroy(cam.gameObject);
         new GameObject("A Grande Sinuca").AddComponent<Game>();
     }
 
@@ -68,6 +68,7 @@ public class Game : MonoBehaviour
         Sfx = sfxGo.AddComponent<Sfx>();
 
         GoToMenu();
+        AutoTest.TryStart(this);
     }
 
     // ---------------- Fluxo da campanha ----------------

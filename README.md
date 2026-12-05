@@ -5,6 +5,18 @@ sinuca do bairro para pagar os 100 pastéis do Beiçola no aniversário da sogra
 
 Paródia de fã, sem fins comerciais.
 
+![Menu](docs/menu.png)
+![Mesa](docs/mesa.png)
+
+Testado no Unity 6000.6.12f1 (macOS, Apple Silicon).
+
+## Build e autoteste
+```bash
+Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildMac
+Builds/AGrandeSinuca.app/Contents/MacOS/* -autotest -shots /tmp/shots
+```
+O autoteste percorre menu, cutscenes e uma tacada, salva capturas e fecha o jogo.
+
 ## Como rodar
 1. Instale o **Unity 6 LTS** (6000.0.x) pelo Unity Hub.
 2. Unity Hub → *Add project from disk* → selecione esta pasta.
@@ -24,22 +36,23 @@ Nada de assets externos: sprites, cenários, fonte bitmap, trilha de samba e efe
 | Usar poder | 1, 2, 3 ou clique no painel |
 | Pular cutscene / sair da partida | Esc |
 
-## Regras (estilo arcade)
-- Limpe a mesa (bolas 1 a 9) antes de acabarem as **fichas**.
-- Perde ficha: tacada sem encaçapar, branca na caçapa, não encostar em nada ou estourar o relógio.
-- Pontos: número da bola × 10 × quantidade encaçapada na tacada × sequência (até ×5).
-- Bola mais baixa encaçapada: +50. A cada 3 tacadas certas seguidas: +1 ficha. Fichas que sobram: +100 cada.
-- Fases: Tucão (6 fichas, 25 s), Lineuzinho (5, 18 s), Paulão da Kombi (4, 12 s).
+## Regras (bola 8 contra a CPU)
+- Um jogador por vez; você dá a saída. A mesa começa aberta.
+- A primeira bola encaçapada sem falta define os grupos: lisas (1-7) ou listradas (9-15).
+- Encaçapou bola do seu grupo: continua jogando. Errou: passa a vez.
+- Falta (branca na caçapa, não acertar nada, tocar primeiro na bola errada, tempo esgotado): o adversário joga com bola na mão.
+- Vence quem limpar o próprio grupo e depois encaçapar a 8. A 8 antes da hora ou com falta: perde.
+- Fases: Tucão (CPU erra bastante, 30 s), Lineuzinho (22 s), Paulão da Kombi (CPU quase não erra, 16 s).
 
 ## Poderes (passe a branca por cima do ícone)
 | Poder | Efeito |
 |---|---|
 | Mira do Taxímetro | Linha de mira longa com tabelas |
-| Pastel Turbo | Pontos em dobro na tacada |
+| Pastel Turbo | Encaçapou do seu grupo: some mais uma bola sua |
 | Caçapa Larga | Caçapas 70% maiores na tacada |
 | Bola Gorda | Branca gigante na tacada |
-| Ficha Extra | +1 ficha na hora |
-| Buzinaço | Empurra todas as bolas para a caçapa mais próxima |
+| Bandeira 2 | Errou sem falta: joga de novo |
+| Buzinaço | Empurra as suas bolas para a caçapa mais próxima (vale como tacada) |
 
 ## Código
 | Arquivo | Papel |
@@ -47,7 +60,7 @@ Nada de assets externos: sprites, cenários, fonte bitmap, trilha de samba e efe
 | `Game.cs` | Boot, loop, escala pixel-perfect, fluxo da campanha |
 | `PixelCanvas.cs` | Tela 320×180, primitivas, fonte 3×5, paleta |
 | `Art.cs` | Retratos, táxi, rua em paralaxe, bar, pastelaria, mesa, ícones |
-| `PoolGame.cs` | Física, regras, poderes, HUD |
+| `PoolGame.cs` | Física, regras da bola 8, CPU, poderes, HUD |
 | `MainMenu.cs` | Menu animado, ajuda, créditos |
 | `Cutscene.cs` | Cutscenes e roteiro |
 | `SambaSynth.cs` | Samba-soul procedural (surdo, tamborim, pandeiro, cavaco, baixo, cuíca) |

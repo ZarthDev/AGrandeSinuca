@@ -44,6 +44,13 @@ public class PixelCanvas
         return buf[(H - 1 - y) * W + x];
     }
 
+    /// <summary>Sobe a imagem n linhas (usado para enquadrar a rua acima da caixa de diálogo).</summary>
+    public void ShiftUp(int n)
+    {
+        // y para baixo na tela = linhas de índice menor no buffer
+        System.Array.Copy(buf, 0, buf, n * W, (H - n) * W);
+    }
+
     public void Clear(Color32 c) { for (int i = 0; i < buf.Length; i++) buf[i] = c; }
 
     public void Rect(int x, int y, int w, int h, Color32 c)

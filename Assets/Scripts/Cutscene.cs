@@ -67,15 +67,15 @@ public class Cutscene : IScreen
         var b = Cur;
         switch (b.bg)
         {
-            case Bg.Street: Art.Street(c, t * 50, t, false); break;
-            case Bg.StreetNight: Art.Street(c, t * 50, t, true); break;
+            case Bg.Street: Art.Street(c, t * 50, t, false); c.ShiftUp(30); break;
+            case Bg.StreetNight: Art.Street(c, t * 50, t, true); c.ShiftUp(30); break;
             case Bg.House: Art.House(c, t, false); break;
             case Bg.Party: Art.House(c, t, true); break;
             case Bg.Pastelaria: Art.Pastelaria(c, t); break;
             case Bg.Bar: Art.BarRoom(c, t); Art.Crowd(c, t, 150); break;
             default: c.Clear(Pal.Black); break;
         }
-        if (b.taxi) Art.Taxi(c, 138, 98, t);
+        if (b.taxi) Art.Taxi(c, 138, 100, t);
 
         bool talking = (int)typed < PixelCanvas.Clean(b.text).Length && (int)(t * 10) % 2 == 0;
         bool blink = Mathf.Repeat(t, 2.9f) < 0.12f;
@@ -105,8 +105,7 @@ public class Cutscene : IScreen
     static void DrawActor(PixelCanvas c, Face f, int x, bool speaking, bool talking, bool blink, bool flip)
     {
         int bob = speaking ? Mathf.RoundToInt(Mathf.Sin(Time.time * 8) * 1) : 0;
-        Art.Portrait(c, f, x, 56 + bob, 3, speaking && talking, blink, flip);
-        if (!speaking) c.Darken(x, 56, 48, 60, 90);
+        Art.Portrait(c, f, x, (speaking ? 56 : 60) + bob, 3, speaking && talking, blink, flip);
     }
 }
 
@@ -144,7 +143,7 @@ public static class Story
                 {
                     new Beat(Bg.Bar, A, Cast.Lineuzinho, Cast.Lineuzinho, "Acostinho, essa mesa esta 3 milimetros fora do nivel. Isso fere quatro normas da fiscalizacao."),
                     new Beat(Bg.Bar, A, Cast.Lineuzinho, A, "Fiscal, a unica coisa vencida nesse bar hoje vai ser voce."),
-                    new Beat(Bg.Bar, A, Cast.Lineuzinho, Cast.Lineuzinho, "Menos fichas e menos tempo por tacada. Regulamento e regulamento."),
+                    new Beat(Bg.Bar, A, Cast.Lineuzinho, Cast.Lineuzinho, "Bola 8, menos tempo por tacada. E eu nao erro: calculo o angulo com regua."),
                 };
             default:
                 return new List<Beat>
@@ -152,7 +151,7 @@ public static class Story
                     new Beat(Bg.StreetNight, null, Cast.Paulao, null, "A grande final. Do lado de fora, uma Kombi estaciona em cima da calcada.", true),
                     new Beat(Bg.Bar, A, Cast.Paulao, Cast.Paulao, "Eu sou o Paulao da Kombi. Rei da cacapa. Invicto desde o tempo da ficha de telefone."),
                     new Beat(Bg.Bar, A, Cast.Paulao, A, "Kombi contra taxi, Paulao? Ponto final. E o ponto e meu."),
-                    new Beat(Bg.Bar, A, Cast.Paulao, null, "Quatro fichas. Doze segundos por tacada. Os pasteis da Dona Nene dependem disso."),
+                    new Beat(Bg.Bar, A, Cast.Paulao, null, "Bola 8. O Paulao quase nao erra. Os pasteis da Dona Nene dependem disso."),
                 };
         }
     }

@@ -290,7 +290,6 @@ public static class Art
         {
             bool flick = Mathf.Repeat(t, 4f) < 0.12f || Mathf.Repeat(t + 0.3f, 7f) < 0.08f;
             var nc = flick ? new Color32(90, 30, 60, 255) : Pal.Pink;
-            c.TextOutline("CAMPEONATO DO BAIRRO", 160 - PixelCanvas.TextWidth("CAMPEONATO DO BAIRRO", 1), 76, nc, flick ? Pal.Black : Pal.Purple, 1);
             c.TextOutline("CAMPEONATO DO BAIRRO", 160 - PixelCanvas.TextWidth("CAMPEONATO DO BAIRRO", 2) / 2, 80, nc, flick ? Pal.Black : Pal.Purple, 2);
         }
     }
@@ -379,13 +378,16 @@ public static class Art
 
     public static readonly Color32[] BallColors =
     {
-        Pal.White, Pal.Yellow, Pal.Blue, Pal.Red, Pal.Purple, Pal.Orange, Pal.Green, Pal.Maroon, Pal.Black, Pal.Yellow
+        Pal.White, Pal.Yellow, Pal.Blue, Pal.Red, Pal.Purple, Pal.Orange, Pal.Green, Pal.Maroon, Pal.Black,
+        Pal.Yellow, Pal.Blue, Pal.Red, Pal.Purple, Pal.Orange, Pal.Green, Pal.Maroon
     };
 
     public static void Ball(PixelCanvas c, float cx, float cy, float r, int n)
     {
-        var baseCol = n == 9 ? Pal.White : BallColors[n];
-        var dark = Color32.Lerp(n == 9 ? Pal.Yellow : baseCol, Pal.Black, 0.4f);
+        bool stripe = n >= 9;
+        var band = BallColors[n];
+        var baseCol = stripe ? Pal.White : band;
+        var dark = Color32.Lerp(band, Pal.Black, 0.4f);
         int x0 = Mathf.FloorToInt(cx - r), x1 = Mathf.CeilToInt(cx + r);
         int y0 = Mathf.FloorToInt(cy - r), y1 = Mathf.CeilToInt(cy + r);
         for (int j = y0; j <= y1; j++)
@@ -394,12 +396,12 @@ public static class Art
                 float dx = i + 0.5f - cx, dy = j + 0.5f - cy;
                 if (dx * dx + dy * dy > r * r) continue;
                 var col = baseCol;
-                if (n == 9 && Mathf.Abs(dy) < r * 0.45f) col = Pal.Yellow;
+                if (stripe && Mathf.Abs(dy) < r * 0.5f) col = band;
                 if (dx + dy > r * 0.75f) col = n == 0 ? new Color32(190, 186, 176, 255) : dark;
                 c.Set(i, j, col);
             }
         c.Set(Mathf.FloorToInt(cx - r * 0.4f), Mathf.FloorToInt(cy - r * 0.45f), Pal.White);
-        if (n > 0 && n != 9 && r >= 3.5f) c.Set(Mathf.FloorToInt(cx), Mathf.FloorToInt(cy), Pal.White);
+        if (n > 0 && !stripe && r >= 3.5f) c.Set(Mathf.FloorToInt(cx), Mathf.FloorToInt(cy), Pal.White);
     }
 
     public static void Table(PixelCanvas c, float L, float T, float R, float B, float pocketR)
@@ -439,16 +441,16 @@ public static class Art
 
     // ---------------- Ícones de poder ----------------
 
-    public static readonly string[] PowerNames = { "MIRA DO TAXIMETRO", "PASTEL TURBO", "CACAPA LARGA", "BOLA GORDA", "FICHA EXTRA", "BUZINACO" };
-    public static readonly string[] PowerShort = { "MIRA", "PASTEL", "CACAPA", "GORDA", "FICHA", "BUZINA" };
+    public static readonly string[] PowerNames = { "MIRA DO TAXIMETRO", "PASTEL TURBO", "CACAPA LARGA", "BOLA GORDA", "BANDEIRA 2", "BUZINACO" };
+    public static readonly string[] PowerShort = { "MIRA", "PASTEL", "CACAPA", "GORDA", "BANDEIRA", "BUZINA" };
     public static readonly string[] PowerDesc =
     {
         "Mostra a rota completa com tabelas.",
-        "Pontos em dobro na proxima tacada.",
+        "Encacapou? Some mais uma bola sua.",
         "Cacapas bem maiores na proxima tacada.",
         "A branca fica gigante na proxima tacada.",
-        "Ganha uma ficha (vida) na hora.",
-        "Bi-bi! Empurra as bolas para a cacapa mais perto."
+        "Errou sem falta? Joga de novo.",
+        "Bi-bi! Empurra as suas bolas para a cacapa."
     };
 
     public static void PowerIcon(PixelCanvas c, int type, int cx, int cy, float t)
