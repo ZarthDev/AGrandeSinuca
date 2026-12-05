@@ -25,3 +25,11 @@ batman 0.74
 sabotage 0.52
 flash 0.62
 superman 0.56
+pinguim 0.62
+ras 0.66
+harley 0.62
+duascaras 0.62
+strange 0.66
+jason 0.68
+croc 0.70
+catwoman 0.72

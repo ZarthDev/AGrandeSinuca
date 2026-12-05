@@ -98,7 +98,7 @@ public class Overworld : IScreen, IPausable
     public void Update(float dt)
     {
         t += dt; toastTime -= dt;
-        Game.I.Music.SetMood(0.5f, true);
+        Game.I.Music.Play(Song.Bairro, 0.5f, true);
 
         Vector2 input = Vector2.zero;
         if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;
@@ -111,8 +111,8 @@ public class Overworld : IScreen, IPausable
             input.Normalize();
             if (Mathf.Abs(input.x) > Mathf.Abs(input.y)) facing = input.x < 0 ? 2 : 3;
             else facing = input.y < 0 ? 1 : 0;
-            Move(new Vector2(input.x * Speed * dt, 0));
-            Move(new Vector2(0, input.y * Speed * dt));
+            Move(new Vector2(input.x * Speed * Rider.SpeedMul * dt, 0));
+            Move(new Vector2(0, input.y * Speed * Rider.SpeedMul * dt));
             walkT += dt;
         }
 
@@ -120,6 +120,9 @@ public class Overworld : IScreen, IPausable
 
         cam.x = Mathf.Clamp(pos.x - 160, 0, WorldW - 320);
         cam.y = Mathf.Clamp(pos.y - 120, 0, WorldH - 180);
+
+        var riderMsg = Rider.HandleKeys(facing);
+        if (riderMsg != null) Toast(riderMsg);
 
         if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
         {
@@ -750,7 +753,7 @@ public class Overworld : IScreen, IPausable
         DrawWires(c);
 
         var actors = new List<(float y, System.Action draw)>();
-        actors.Add((pos.y, () => DrawWalker(c, A, pos, facing, moving ? walkT : 0)));
+        actors.Add((pos.y, () => Rider.Draw(c, X(pos.x), Y(pos.y), facing, moving ? walkT : 0, t)));
         foreach (var n in npcs)
         {
             var nn = n;
@@ -1345,6 +1348,71 @@ public class Overworld : IScreen, IPausable
             c.Rect(x + 2, legY - 1, 10, 1, Pal.Gold);
             c.Rect(x + 2, py - 5, 10, 2, red);
         }
+        else if (f == Cast.Pinguim)
+        {   // cartola, monóculo, nariz pontudo, smoking com colete roxo, guarda-chuva na mão
+            c.Rect(x + 3, headY - 5, 8, 5, Pal.Black); c.Rect(x + 1, headY - 1, 12, 1, Pal.Black); c.Rect(x + 3, headY - 2, 8, 1, new Color32(110, 40, 120, 255));
+            if (!side) { c.Rect(x + 4 + ex, eyeY - 1, 3, 3, new Color32(220, 220, 230, 255)); c.Set(x + 5 + ex, eyeY, Pal.Black); c.Rect(x + 6 + ex, eyeY + 1, 2, 3, Color32.Lerp(f.skin, Pal.Red, 0.25f)); }
+            else c.Rect(dir == 2 ? x + 1 : x + 11, eyeY + 1, 2, 1, Color32.Lerp(f.skin, Pal.Red, 0.25f));
+            if (front) { c.Rect(x + 5, torsoY, 4, legY - torsoY - 1, new Color32(110, 40, 120, 255)); c.Rect(x + 6, torsoY, 2, 2, Pal.White); c.Rect(x + 6, torsoY + 1, 2, 1, Pal.Black); }
+            c.Rect(x + 1, legY - 3, 12, 2, f.shirt);
+            c.Rect(x + 14, torsoY - 2, 1, legY - torsoY + 8, Pal.Black); c.Rect(x + 13, torsoY - 3, 3, 1, Pal.Black);
+        }
+        else if (f == Cast.Ras)
+        {   // cabelo grisalho para trás com mechas brancas nas têmporas, barba em V, manto verde e dourado
+            c.Rect(x + 3, headY - 1, 8, 3, f.hair); c.Set(x + 3, headY + 2, Pal.White); c.Set(x + 10, headY + 2, Pal.White);
+            if (!side) Beard(new Color32(80, 70, 66, 255), 2);
+            c.Rect(x - 1, torsoY, 2, legY - torsoY + 5, new Color32(20, 50, 40, 255)); c.Rect(x + 13, torsoY, 2, legY - torsoY + 5, new Color32(20, 50, 40, 255));
+            if (front) { c.Rect(x + 6, torsoY, 2, legY - torsoY, Pal.Gold); c.Rect(x + 4, torsoY, 1, 4, Pal.Gold); c.Rect(x + 9, torsoY, 1, 4, Pal.Gold); }
+            c.Rect(x + 2, legY - 2, 10, 1, Pal.Gold);
+        }
+        else if (f == Cast.Harley)
+        {   // maria-chiquinhas loiras com pontas rosa e azul, rímel borrado, camiseta e short vermelho e azul
+            c.Rect(x + 3, headY - 1, 8, 3, f.hair);
+            c.Rect(x, headY + 1, 3, 6, f.hair); c.Rect(x, headY + 5, 3, 3, new Color32(240, 90, 150, 255));
+            c.Rect(x + 11, headY + 1, 3, 6, f.hair); c.Rect(x + 11, headY + 5, 3, 3, new Color32(70, 130, 230, 255));
+            if (!side) { c.Set(x + 5 + ex, eyeY + 1, new Color32(70, 130, 230, 255)); c.Set(x + 8 + ex, eyeY + 1, new Color32(240, 90, 150, 255)); c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(220, 30, 60, 255)); }
+            if (front) { c.Rect(x + 4, torsoY + 2, 3, 3, new Color32(220, 30, 60, 255)); c.Rect(x + 7, torsoY + 2, 3, 3, new Color32(50, 80, 200, 255)); }
+            c.Rect(x + 3, legY, 4, 3, new Color32(220, 30, 60, 255)); c.Rect(x + 7, legY, 4, 3, new Color32(50, 80, 200, 255));
+        }
+        else if (f == Cast.DuasCaras)
+        {   // metade do rosto queimada, terno metade cinza metade branco, moeda na mão
+            var burn = new Color32(150, 60, 70, 255);
+            if (dir != 2) { c.Rect(x + 7, headY + 1, 4, 7, burn); c.Set(x + 8, eyeY, Pal.Gold); c.Rect(x + 7, headY - 1, 4, 2, new Color32(220, 220, 220, 255)); }
+            c.Rect(x + 7, torsoY, 5, legY - torsoY, new Color32(230, 230, 226, 255));
+            if (front) { c.Rect(x + 6, torsoY, 1, 5, new Color32(170, 30, 50, 255)); c.Set(x + 13, torsoY + 7, Pal.Gold); }
+        }
+        else if (f == Cast.Strange)
+        {   // careca com barba curta grisalha, óculos redondos brilhando, jaleco branco sobre colete escuro
+            if (!side) { c.Rect(x + 4 + ex, eyeY, 2, 2, new Color32(230, 240, 255, 255)); c.Rect(x + 8 + ex, eyeY, 2, 2, new Color32(230, 240, 255, 255)); c.Rect(x + 6 + ex, eyeY, 2, 1, Pal.Black); Beard(f.hair, 2); }
+            if (front) { c.Rect(x + 5, torsoY, 4, legY - torsoY - 1, new Color32(60, 60, 66, 255)); c.Rect(x + 6, torsoY, 2, 3, new Color32(150, 30, 40, 255)); }
+            c.Rect(x + 1, legY - 1, 12, 3, f.shirt);
+        }
+        else if (f == Cast.Jason)
+        {   // capacete vermelho do Capuz, jaqueta marrom de couro, morcego vermelho no peito
+            var red = new Color32(170, 20, 30, 255);
+            c.Rect(x + 3, headY - 1, 8, 9, red); c.Rect(x + 3, headY + 6, 8, 2, Color32.Lerp(red, Pal.Black, 0.35f));
+            if (!side) c.Rect(x + 4 + ex, eyeY, 6, 1, Pal.White);
+            c.Rect(x + 1, torsoY, 3, legY - torsoY, new Color32(90, 56, 34, 255)); c.Rect(x + 10, torsoY, 3, legY - torsoY, new Color32(90, 56, 34, 255));
+            if (front) { c.Rect(x + 5, torsoY + 2, 4, 2, red); c.Set(x + 4, torsoY + 1, red); c.Set(x + 9, torsoY + 1, red); }
+        }
+        else if (f == Cast.Croc)
+        {   // pele escamosa verde, focinho comprido, dentes à mostra, bermuda rasgada, corpo largo
+            var scale = Color32.Lerp(f.skin, Pal.Black, 0.3f);
+            for (int k = 0; k < 6; k++) c.Set(x + 3 + (k * 3) % 8, headY + 1 + k, scale);
+            for (int k = 0; k < 8; k++) c.Set(x + 2 + (k * 5) % 10, torsoY + 1 + k % 6, scale);
+            if (!side) { c.Rect(x + 4 + ex, eyeY + 2, 6, 3, f.skin); c.Rect(x + 4 + ex, eyeY + 3, 6, 1, Pal.White); c.Set(x + 5 + ex, eyeY, Pal.Gold); c.Set(x + 8 + ex, eyeY, Pal.Gold); }
+            else { c.Rect(dir == 2 ? x : x + 10, eyeY + 2, 4, 3, f.skin); c.Rect(dir == 2 ? x : x + 10, eyeY + 3, 4, 1, Pal.White); }
+            c.Rect(x + 1, torsoY, 1, 6, f.skin); c.Rect(x + 12, torsoY, 1, 6, f.skin);
+            c.Set(x + 4, legY + 2, f.skin); c.Set(x + 9, legY + 3, f.skin);
+        }
+        else if (f == Cast.Catwoman)
+        {   // capuz de couro com orelhas de gato, óculos de proteção, zíper prateado, chicote enrolado
+            c.Rect(x + 3, headY - 1, 8, 4, f.shirt); c.Set(x + 3, headY - 2, f.shirt); c.Set(x + 4, headY - 3, f.shirt); c.Set(x + 10, headY - 2, f.shirt); c.Set(x + 9, headY - 3, f.shirt);
+            c.Rect(x + 3, headY + 3, 1, 4, f.shirt); c.Rect(x + 10, headY + 3, 1, 4, f.shirt);
+            if (!side) { c.Rect(x + 4 + ex, eyeY - 1, 6, 2, new Color32(60, 70, 90, 255)); c.Set(x + 5 + ex, eyeY - 1, new Color32(160, 200, 230, 255)); c.Set(x + 8 + ex, eyeY - 1, new Color32(160, 200, 230, 255)); c.Rect(x + 6 + ex, eyeY + 3, 2, 1, new Color32(170, 30, 50, 255)); }
+            if (front) { c.Rect(x + 6, torsoY, 1, legY - torsoY, new Color32(190, 190, 200, 255)); c.Rect(x + 5, torsoY, 3, 2, f.skin); }
+            c.Rect(x + 12, legY - 3, 3, 3, new Color32(70, 50, 40, 255));
+        }
         else if (f == Cast.Flash)
         {   // capuz vermelho com raios dourados nas orelhas, rosto à mostra, raio no peito, botas douradas
             c.Rect(x + 3, headY - 1, 8, 4, f.shirt); c.Rect(x + 3, headY + 3, 1, 5, f.shirt); c.Rect(x + 10, headY + 3, 1, 5, f.shirt);
@@ -1513,7 +1581,7 @@ public class Overworld : IScreen, IPausable
             c.Box(160 - w / 2, 164, w, 13, Pal.Navy, Pal.Yellow);
             c.TextCenter(prompt, 160, 168, Pal.Yellow, 1);
         }
-        else c.TextCenter("WASD: ANDAR   E: INTERAGIR   TAB: MISSOES   ESC: PAUSA", 160, 170, Pal.A(Pal.White, 220), 1);
+        else c.TextCenter(Rider.Hint, 160, 170, Pal.A(Pal.White, 220), 1);
 
         if (Input.GetKey(KeyCode.Tab)) Missions.Draw(c);
 

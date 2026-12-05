@@ -1,26 +1,39 @@
 using UnityEngine;
 
-/// <summary>Menu principal: rua do bairro em paralaxe, táxi passando, letreiro animado.</summary>
+/// <summary>
+/// Menu principal: noite de céu roxo com o horizonte dos mundos (morro carioca, prédios do
+/// bairro, neon distante), táxi passando na avenida, o taxista com o taco e o letreiro.
+/// Nada de spoiler: só o que o jogador já vê no começo e uma ponta de mistério no horizonte.
+/// </summary>
 public class MainMenu : IScreen
 {
-    enum Page { Main, Help, Credits }
+    enum Page { Main, Help, Credits, Options }
 
-    readonly string[] Options = Game.HasSave
-        ? new[] { "CONTINUAR", "NOVO JOGO", "MODO TREINO", "COMO JOGAR", "CREDITOS", "SAIR" }
-        : new[] { "NOVO JOGO", "MODO TREINO", "COMO JOGAR", "CREDITOS", "SAIR" };
+    readonly string[] Items = BuildItems();
     const string Title = "A GRANDE SINUCA";
     const string Subtitle = "OPERACAO TAXISTA";
+
+    static string[] BuildItems()
+    {
+        var l = new System.Collections.Generic.List<string>();
+        if (Game.HasSave) l.Add("CONTINUAR");
+        l.Add("NOVO JOGO");
+        if (Game.I.GameFinished) l.Add("NEW GAME+");
+        l.AddRange(new[] { "MODO TREINO", "CONQUISTAS", "BIOGRAFIAS", "OPCOES", "COMO JOGAR", "CREDITOS", "SAIR" });
+        return l.ToArray();
+    }
 
     Page page = Page.Main;
     float creditsStart;
     int sel;
     float t, taxiX = -60, taxiDir = 1;
-    readonly float[] confettiX = new float[30], confettiY = new float[30];
+    readonly OptionsPanel options = new OptionsPanel();
+
+    public void DebugOptions() => page = Page.Options;
 
     public MainMenu()
     {
-        Game.I.Music.SetMood(1f, true);
-        for (int i = 0; i < confettiX.Length; i++) { confettiX[i] = Random.Range(0, 320); confettiY[i] = Random.Range(-180, 0); }
+        Game.I.Music.Play(Song.Menu, 1f, true);
     }
 
     public void Update(float dt)
@@ -29,13 +42,8 @@ public class MainMenu : IScreen
         taxiX += taxiDir * 70 * dt;
         if (taxiX > 360) taxiDir = -1;
         if (taxiX < -80) taxiDir = 1;
-        for (int i = 0; i < confettiX.Length; i++)
-        {
-            confettiY[i] += (20 + i % 5 * 6) * dt;
-            confettiX[i] += Mathf.Sin(t * 2 + i) * 8 * dt;
-            if (confettiY[i] > 180) { confettiY[i] = -4; confettiX[i] = Random.Range(0, 320); }
-        }
 
+        if (page == Page.Options) { if (options.Update(dt)) page = Page.Main; return; }
         if (page != Page.Main)
         {
             if (Game.I.Clicked || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
@@ -44,13 +52,13 @@ public class MainMenu : IScreen
         }
 
         int prev = sel;
-        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) sel = (sel + 1) % Options.Length;
-        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) sel = (sel + Options.Length - 1) % Options.Length;
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) sel = (sel + 1) % Items.Length;
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) sel = (sel + Items.Length - 1) % Items.Length;
         bool mouseOn = false;
-        for (int i = 0; i < Options.Length; i++)
+        for (int i = 0; i < Items.Length; i++)
         {
             var m = Game.I.Mouse;
-            if (Mathf.Abs(m.y - (OptionY(i) + 5)) < 7 && Mathf.Abs(m.x - 160) < 60)
+            if (Mathf.Abs(m.y - (OptionY(i) + 3)) < 5 && m.x > MenuX - 4 && m.x < MenuX + MenuW)
             {
                 if (Game.I.MouseMoved) sel = i;
                 mouseOn = sel == i;
@@ -61,11 +69,15 @@ public class MainMenu : IScreen
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || (Game.I.Clicked && mouseOn))
         {
             Game.I.Sfx.Play(Game.I.Sfx.power);
-            switch (Options[sel])
+            switch (Items[sel])
             {
                 case "CONTINUAR": Game.I.ContinueGame(); break;
                 case "NOVO JOGO": Game.I.NewGame(); break;
+                case "NEW GAME+": Game.I.StartNewGamePlus(); break;
                 case "MODO TREINO": Game.I.SetScreen(new Training()); break;
+                case "CONQUISTAS": Game.I.SetScreen(new AchievementsScreen(Game.I.GoToMenu)); break;
+                case "BIOGRAFIAS": Game.I.SetScreen(new Bios(Game.I.GoToMenu)); break;
+                case "OPCOES": page = Page.Options; break;
                 case "COMO JOGAR": page = Page.Help; break;
                 case "CREDITOS": page = Page.Credits; creditsStart = t; break;
                 case "SAIR":
@@ -78,64 +90,99 @@ public class MainMenu : IScreen
         }
     }
 
-    static int OptionY(int i) => 103 + i * 11;
+    const int MenuX = 214, MenuW = 98;
+    int OptionY(int i) => 172 - Items.Length * 10 + i * 10 - 4;
 
     public void Draw(PixelCanvas c)
     {
-        Art.Street(c, t * 40, t, true);
-        Art.Taxi(c, (int)taxiX, 146, t, taxiDir < 0);
-
-        Color32[] conf = { Pal.Yellow, Pal.Green, Pal.Pink, Pal.Cyan, Pal.Orange };
-        for (int i = 0; i < confettiX.Length; i++) c.Rect((int)confettiX[i], (int)confettiY[i], 2, (i + (int)(t * 6)) % 2 + 1, conf[i % conf.Length]);
-
+        Backdrop(c, t, taxiX, taxiDir);
         if (page == Page.Main) DrawMain(c);
         else if (page == Page.Help) DrawHelp(c);
+        else if (page == Page.Options) options.Draw(c);
         else DrawCredits(c);
+    }
+
+    /// <summary>Cenário do menu e da capa: céu, horizonte dos mundos, avenida e táxi.</summary>
+    public static void Backdrop(PixelCanvas c, float t, float taxiX, float taxiDir)
+    {
+        c.VGradient(0, 0, 320, 120, new Color32(24, 14, 46, 255), new Color32(170, 70, 90, 255), 10);
+        // estrelas e lua
+        for (int k = 0; k < 40; k++) { int sx = (k * 97) % 320, sy = (k * 37) % 70; if ((k + (int)(t * 2)) % 9 != 0) c.Set(sx, sy, new Color32(240, 230, 255, 200)); }
+        c.Circle(268, 26, 10, new Color32(250, 240, 210, 255)); c.Circle(272, 23, 9, new Color32(30, 18, 50, 255));
+        // morro carioca com o bondinho à esquerda
+        for (int x = 0; x < 120; x++)
+        {
+            float h = Mathf.Max(0, 54 - Mathf.Abs(x - 40) * 1.7f) + Mathf.Max(0, 30 - Mathf.Abs(x - 92) * 1.2f);
+            c.Rect(x, 112 - (int)h, 1, (int)h, new Color32(40, 24, 56, 255));
+        }
+        c.Line(40, 60, 92, 84, new Color32(90, 70, 110, 255));
+        float bonde = Mathf.Repeat(t * 0.08f, 1f);
+        c.Rect((int)Mathf.Lerp(40, 92, bonde) - 2, (int)Mathf.Lerp(60, 84, bonde), 4, 3, Pal.Gold);
+        // prédios do bairro no meio
+        for (int k = 0; k < 9; k++)
+        {
+            int bx = 110 + k * 16, bh = 18 + (k * 13) % 26;
+            c.Rect(bx, 112 - bh, 14, bh, new Color32(46, 30, 60, 255));
+            for (int w = 0; w < bh - 6; w += 6) if ((k + w) % 3 != 0) c.Rect(bx + 3 + (w % 2) * 5, 112 - bh + 4 + w, 2, 2, new Color32(250, 210, 120, 255));
+        }
+        // neon misterioso no horizonte à direita: brilho de uma cidade que ainda está longe
+        for (int k = 0; k < 5; k++)
+        {
+            int bx = 254 + k * 13, bh = 26 + (k * 17) % 30;
+            c.Rect(bx, 112 - bh, 10, bh, new Color32(30, 20, 50, 255));
+            c.Rect(bx, 112 - bh, 10, 1, k % 2 == 0 ? VegasArt.NeonPink : VegasArt.NeonCyan);
+        }
+        c.Rect(240, 100, 80, 12, new Color32(255, 80, 200, 26));
+        // calçada, avenida e meio-fio xadrez
+        c.Rect(0, 112, 320, 10, new Color32(70, 60, 80, 255));
+        for (int x = 0; x < 320; x += 8) c.Rect(x, 112, 4, 2, (x / 8) % 2 == 0 ? Pal.Black : Pal.White);
+        c.Rect(0, 122, 320, 58, new Color32(34, 30, 42, 255));
+        for (int x = 0; x < 340; x += 28) c.Rect((int)Mathf.Repeat(x - t * 60, 340) - 14, 150, 14, 2, Pal.Gold);
+        // poste de luz
+        for (int k = 0; k < 3; k++) { int px = 20 + k * 120; c.Rect(px, 80, 2, 32, new Color32(40, 40, 50, 255)); c.Rect(px - 2, 78, 8, 3, new Color32(60, 60, 70, 255)); c.Circle(px + 3, 82, 6, new Color32(255, 220, 150, 40)); }
+        Art.Taxi(c, (int)taxiX, 140, t, taxiDir < 0);
     }
 
     void DrawMain(PixelCanvas c)
     {
-        // letreiro: cada letra pula no ritmo, cor alterna entre amarelo e laranja
-        int scale = 4;
+        // letreiro: cada letra pula no ritmo
+        int scale = 3;
         int w = PixelCanvas.TextWidth(Title, scale);
         int x = 160 - w / 2;
         for (int i = 0; i < Title.Length; i++)
         {
-            int bob = Mathf.RoundToInt(Mathf.Sin(t * 5 - i * 0.5f) * 3);
-            var col = ((int)(t * 4) + i) % 6 == 0 ? Pal.White : (i % 2 == 0 ? Pal.Yellow : Pal.Orange);
-            string ch = Title[i].ToString();
-            c.TextOutline(ch, x + i * 4 * scale, 14 + bob, col, Pal.DarkRed, scale);
+            int bob = Mathf.RoundToInt(Mathf.Sin(t * 5 - i * 0.5f) * 2);
+            var col = ((int)(t * 4) + i) % 8 == 0 ? Pal.White : (i % 2 == 0 ? Pal.Yellow : Pal.Orange);
+            c.TextOutline(Title[i].ToString(), x + i * 4 * scale, 8 + bob, col, Pal.DarkRed, scale);
         }
+        int by = 34;
+        c.Rect(84, by, 152, 13, Pal.Taxi);
+        for (int k = 0; k < 38; k++) { c.Rect(84 + k * 4, by, 4, 2, k % 2 == 0 ? Pal.Black : Pal.White); c.Rect(84 + k * 4, by + 11, 4, 2, k % 2 == 0 ? Pal.White : Pal.Black); }
+        c.TextCenter(Subtitle, 160, by + 3, Pal.Red, 1);
 
-        // faixa xadrez de táxi com o subtítulo
-        int by = 46;
-        c.Rect(54, by, 212, 18, Pal.Taxi);
-        for (int k = 0; k < 53; k++) { c.Rect(54 + k * 4, by, 4, 2, k % 2 == 0 ? Pal.Black : Pal.White); c.Rect(54 + k * 4, by + 16, 4, 2, k % 2 == 0 ? Pal.White : Pal.Black); }
-        c.TextCenter(Subtitle, 160, by + 4, Pal.Red, 2);
+        // o taxista com o taco, ao lado de uma mesa com as bolas armadas
+        Art.Portrait(c, Cast.Acostinho, 18, 54, 3, (int)(t * 3) % 6 == 0, Mathf.Repeat(t, 3f) < 0.15f);
+        c.Line(60, 116, 100, 56, Pal.WoodLight); c.Line(61, 116, 101, 56, Pal.WoodDark); c.Rect(99, 55, 3, 2, Pal.Cyan);
+        c.Box(84, 92, 96, 18, Pal.Felt, Pal.Wood);
+        int[] rack = { 1, 9, 2, 10, 8, 3, 11, 4, 12, 5 };
+        int r = 0;
+        for (int col = 0; col < 4; col++) for (int row = 0; row <= col; row++) Art.Ball(c, 150 + col * 5, 101 - col * 2.5f + row * 5, 2.4f, rack[r++ % rack.Length]);
+        Art.Ball(c, 108 + Mathf.Sin(t * 2) * 6, 101, 2.4f, 0);
+        // pastel com ponto de interrogação: o mistério da história
+        Art.Pastel(c, 6, 160, 1);
+        c.Text("?", 22, 160, Pal.Gold);
 
-        // Acostinho piscando ao lado do letreiro
-        Art.Portrait(c, Cast.Acostinho, 24, 76, 3, (int)(t * 3) % 4 == 0, Mathf.Repeat(t, 3f) < 0.15f);
-        // bolinhas de sinuca quicando
-        for (int n = 1; n <= 3; n++)
-        {
-            float bounce = Mathf.Abs(Mathf.Sin(t * 3 + n));
-            Art.Ball(c, 270 + n * 10, 92 - bounce * 18, 4, new[] { 1, 8, 9 }[n - 1]);
-        }
-
-        c.Box(100, 97, 120, 10 + Options.Length * 11, Pal.A(Pal.Navy, 220), Pal.Yellow);
-        for (int i = 0; i < Options.Length; i++)
+        // menu
+        int top = OptionY(0) - 5;
+        c.Box(MenuX - 6, top, MenuW + 10, Items.Length * 10 + 8, Pal.A(Pal.Navy, 225), Pal.Yellow);
+        for (int i = 0; i < Items.Length; i++)
         {
             bool on = i == sel;
             int y = OptionY(i);
-            c.TextCenter(Options[i], 160, y, on ? Pal.Yellow : Pal.White, 1);
-            if (on)
-            {
-                int bx = 160 - PixelCanvas.TextWidth(Options[i]) / 2 - 10 + Mathf.RoundToInt(Mathf.Sin(t * 10) * 2);
-                Art.Ball(c, bx, y + 2, 3.5f, 0);
-            }
+            c.Text(Items[i], MenuX + 6, y, on ? Pal.Yellow : Items[i] == "NEW GAME+" ? Pal.Red : Pal.White);
+            if (on) Art.Ball(c, MenuX + Mathf.RoundToInt(Mathf.Sin(t * 10)), y + 2, 2.5f, 0);
         }
-
-        if ((int)(t * 2) % 2 == 0) c.TextCenter("SETAS/MOUSE + ENTER/CLIQUE", 160, 172, Pal.Cream, 1);
+        c.Text("CONQUISTAS " + Achievements.Count + "/" + Achievements.All.Length, 40, 166, Pal.Cream, 1, true);
     }
 
     void DrawHelp(PixelCanvas c)
@@ -157,8 +204,9 @@ public class MainMenu : IScreen
             "",
             "PASSE A BRANCA NOS ICONES PARA PEGAR PODERES.",
             "USE COM 1, 2, 3 OU CLICANDO NO PAINEL. ESC: PAUSA.",
+            "MUNDO ABERTO: F ENTRA NO CARRO, C TROCA O PERSONAGEM.",
         };
-        for (int i = 0; i < lines.Length; i++) c.Text(lines[i], 24, 32 + i * 8, Pal.White);
+        for (int i = 0; i < lines.Length; i++) c.Text(lines[i], 24, 29 + i * 8, Pal.White);
         for (int k = 0; k < 6; k++)
         {
             int px = 30 + (k % 3) * 92, py = 142 + (k / 3) * 13;
@@ -199,9 +247,11 @@ public class MainMenu : IScreen
         ("", 0, 1),
         ("MUNDOS", 3, 1),
         ("O BAIRRO - COPACABANA - LAS VEGAS", 0, 1),
+        ("E UM CERTO ASILO NA CHUVA", 0, 1),
         ("", 0, 1),
         ("TRILHA SONORA", 3, 1),
-        ("SAMBA-SOUL PROCEDURAL, GERADO AO VIVO", 0, 1),
+        ("MUSICA PROCEDURAL GERADA AO VIVO:", 0, 1),
+        ("SAMBA, BOSSA, LOUNGE, ROCK, RAP E TANGO", 0, 1),
         ("", 0, 1),
         ("AVISO", 3, 1),
         ("PARODIA DE FA, SEM FINS LUCRATIVOS.", 0, 1),
@@ -228,7 +278,7 @@ public class MainMenu : IScreen
             if (y > -16 && y < 180) c.TextCenter(text, 160, Mathf.RoundToInt(y), cols[color], scale, true);
             y += h;
         }
-        // pastel e taxi atravessando no rodapé
+        // pastel e táxi atravessando no rodapé
         Art.Pastel(c, 8, 164, 1);
         Art.Taxi(c, (int)Mathf.Repeat(t * 40, 400) - 60, 150, t);
         c.Rect(0, 0, 320, 12, Pal.A(Pal.Black, 220));

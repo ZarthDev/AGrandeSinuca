@@ -62,6 +62,6 @@ public class Sfx : MonoBehaviour
             if (Time.unscaledTime - lastClack < 0.03f) return;
             lastClack = Time.unscaledTime;
         }
-        src.PlayOneShot(clip, Mathf.Clamp01(volume));
+        src.PlayOneShot(clip, Mathf.Clamp01(volume) * Options.SfxVolume);
     }
 }

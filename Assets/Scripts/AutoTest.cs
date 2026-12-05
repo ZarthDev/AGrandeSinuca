@@ -22,6 +22,12 @@ public class AutoTest : MonoBehaviour
             Application.Quit();
             return;
         }
+        if (System.Array.IndexOf(args, "-preparearkham") >= 0)
+        {
+            Game.PrepareArkhamSave(); // save pronto para testar o Arkham direto
+            Application.Quit();
+            return;
+        }
         if (System.Array.IndexOf(args, "-autotest") < 0) return;
         game.Testing = true;
         var t = game.gameObject.AddComponent<AutoTest>();
@@ -33,6 +39,8 @@ public class AutoTest : MonoBehaviour
     IEnumerator Start()
     {
         yield return new WaitForSeconds(2.5f); Shot("1-menu");
+        Game.I.SetScreen(new Cover());
+        yield return new WaitForSeconds(0.5f); Shot("00-capa");
         Game.I.NewGame();
         yield return new WaitForSeconds(3f); Shot("2-cutscene");
         Game.I.StartStage(0);
@@ -216,9 +224,85 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.5f); Shot("43-personagens");
         Game.I.SetScreen(new Training());
         yield return new WaitForSeconds(0.5f); Shot("44-treino");
+        // ---------- Asilo Arkham ----------
+        Game.I.SetScreen(new Cutscene(Story.ChegadaArkham, () => { }));
+        yield return new WaitForSeconds(0.3f); for (int k = 0; k < 5; k++) { Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance(); yield return null; }
+        yield return new WaitForSeconds(2f); Shot("50-chegada-arkham");
+        var ark = new Arkham();
+        Game.I.SetScreen(ark);
+        foreach (var (x, y) in new[] { (150, 230), (300, 250), (500, 200), (720, 190), (900, 290), (1100, 300), (1250, 200), (1400, 200), (1600, 260) })
+        {
+            ark.DebugMoveTo(x, y);
+            yield return new WaitForSeconds(0.6f); Shot("51-arkham-" + x);
+        }
+        Rider.DebugCar(true);
+        ark.DebugMoveTo(520, 240);
+        yield return new WaitForSeconds(0.5f); Shot("52-arkham-carro");
+        Rider.DebugCar(false);
+        Rider.NextAvatar();
+        yield return new WaitForSeconds(0.5f); Shot("52b-arkham-avatar");
+        Rider.Reset();
+        ark.DebugTakeAllTrophies();
+        ark.DebugMoveTo(900, 272);
+        yield return new WaitForSeconds(0.2f);
+        ark.DebugUseNearest();
+        yield return new WaitForSeconds(2f); Shot("53-bueiro-croc");
+        for (int i = 0; i < Game.Prisao.Length; i++)
+        {
+            Game.I.SetScreen(new Cutscene(Story.ArkBefore(i), () => { }));
+            yield return new WaitForSeconds(2.2f); Shot("54-prisao-" + i);
+        }
+        Art.World = 5;
+        var strange = new PoolGame(Game.Prisao[4], -1, (w, p) => { }, Cast.Harley);
+        Game.I.SetScreen(strange);
+        yield return new WaitForSeconds(2f); Shot("55-mesa-arkham");
+        strange.DebugBark(true); yield return new WaitForSeconds(0.3f); Shot("55b-fala-harley");
+        strange.DebugBark(false); yield return new WaitForSeconds(0.3f); Shot("55c-fala-strange");
+        Art.World = 4;
+        Game.I.SetScreen(new PoolGame(new StageInfo { title = "ESGOTO: CROCODILO", rival = Cast.Croc, cpuError = 0.012f, shotClock = 16 }, -1, (w, p) => { }));
+        yield return new WaitForSeconds(2f); Shot("56-mesa-esgoto");
+        var jason = new Stealth(ok => { });
+        Game.I.SetScreen(jason);
+        yield return new WaitForSeconds(2.5f); Shot("57-jason");
+        jason.DebugWin();
+        yield return new WaitForSeconds(0.5f); Shot("57b-jason-fuga");
+        var tango = new Tango(ok => { });
+        Game.I.SetScreen(tango);
+        yield return new WaitForSeconds(4f); Shot("58-tango");
+        tango.DebugPerfect();
+        yield return new WaitForSeconds(0.5f); Shot("58b-tango-fim");
+        Game.I.SetScreen(new Cutscene(Story.ArkFinal, () => { }));
+        yield return new WaitForSeconds(2.5f); Shot("59-arkham-final");
+        foreach (var r in Roster.All) Roster.Unlock(r.face);
+        Game.I.SetScreen(new CharacterSelect("QUEM VAI JOGAR?", f => { }, () => { }));
+        yield return new WaitForSeconds(0.5f); Shot("60-personagens-23");
+        var bios = new Bios(() => { });
+        Game.I.SetScreen(bios);
+        yield return new WaitForSeconds(0.5f); Shot("61-bios");
+        Game.I.SetScreen(new Training());
+        yield return new WaitForSeconds(0.5f); Shot("62-treino");
+        Game.I.CompleteQuest("jackpot");
+        yield return new WaitForSeconds(1.2f); Shot("63-conquista-toast");
+        Game.I.SetScreen(new AchievementsScreen(() => { }));
+        yield return new WaitForSeconds(0.5f); Shot("64-conquistas");
+        Outfits.UnlockLegendary(); Outfits.Equip(Outfits.Legendary);
+        Game.I.SetScreen(new Wardrobe("GUARDA-ROUPA", () => { }));
+        yield return new WaitForSeconds(0.5f); Shot("65-rick");
+        var rick = new Arkham();
+        Game.I.SetScreen(rick);
+        rick.DebugMoveTo(1400, 200);
+        yield return new WaitForSeconds(0.5f); Shot("65b-rick-arkham");
+        Outfits.Equip(0);
+        Game.I.DebugHard(true);
+        Art.World = 0;
+        Game.I.SetScreen(new PoolGame(Game.Stages[4], -1, (w, p) => { }));
+        yield return new WaitForSeconds(1.5f); Shot("66-ngp-mesa");
+        Game.I.DebugHard(false);
         var mm2 = new MainMenu();
         Game.I.SetScreen(mm2);
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(0.5f); Shot("67-menu-novo");
+        mm2.DebugOptions();
+        yield return new WaitForSeconds(0.3f); Shot("68-opcoes");
         Debug.Log("AUTOTEST OK");
         Application.Quit();
     }

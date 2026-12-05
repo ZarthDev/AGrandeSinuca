@@ -82,7 +82,7 @@ public class LasVegas : IScreen, IPausable
     public void Update(float dt)
     {
         t += dt; toastTime -= dt;
-        Game.I.Music.SetMood(0.75f, true);
+        Game.I.Music.Play(Song.Vegas, 0.75f, true);
         Art.World = 2;
 
         Vector2 input = Vector2.zero;
@@ -96,11 +96,14 @@ public class LasVegas : IScreen, IPausable
             input.Normalize();
             if (Mathf.Abs(input.x) > Mathf.Abs(input.y)) facing = input.x < 0 ? 2 : 3;
             else facing = input.y < 0 ? 1 : 0;
-            Move(new Vector2(input.x * Speed * dt, 0));
-            Move(new Vector2(0, input.y * Speed * dt));
+            Move(new Vector2(input.x * Speed * Rider.SpeedMul * dt, 0));
+            Move(new Vector2(0, input.y * Speed * Rider.SpeedMul * dt));
             walkT += dt;
         }
         Follow();
+
+        var riderMsg = Rider.HandleKeys(facing);
+        if (riderMsg != null) Toast(riderMsg);
 
         if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
         {
@@ -176,6 +179,7 @@ public class LasVegas : IScreen, IPausable
         ask.Ask(
             new Choice("Voltar para Copacabana", () => Cutscene.After = Game.I.GoToCopacabana),
             new Choice("Voltar para o bairro", () => Cutscene.After = () => Game.I.GoToBairro(Game.Stages.Length - 1)),
+            new Choice(Game.I.GameFinished ? "Batwing para o Asilo Arkham" : "Asilo Arkham (termine a historia)", () => { if (Game.I.GameFinished) Cutscene.After = Game.I.GoToArkham; }),
             new Choice("Ficar em Vegas"));
         Talk(new List<Beat> { ask });
     }
@@ -328,11 +332,13 @@ public class LasVegas : IScreen, IPausable
     List<Beat> TalkBatman()
     {
         var B = Cast.Batman;
-        return new List<Beat>
-        {
-            L(B, B, "O Coringa esta de volta ao Arkham. Por enquanto. Se ele escapar, a Mega Arena sera o primeiro lugar que ele vai procurar."),
-            L(B, A, "Pode deixar. Taxista nao deixa palhaco sem troco."),
-        };
+        var first = L(B, B, Game.I.ArkhamDone
+            ? "O Arkham voltou ao normal. Quer dizer, ao normal do Arkham. O Batwing esta a disposicao."
+            : "Problema no Asilo Arkham. O Hugo Strange tomou o controle e montou um torneio de sinuca. Preciso de voce.");
+        first.Ask(
+            new Choice("Bora pro Arkham!", () => Cutscene.After = Game.I.GoToArkham, L(B, B, "O Batwing esta no telhado da garagem.")),
+            new Choice("Depois, Batman.", L(B, A, "Taxista nao deixa palhaco sem troco. Mas antes, um pastel.")));
+        return new List<Beat> { first };
     }
 
     // ---------------- Desenho ----------------
@@ -357,7 +363,7 @@ public class LasVegas : IScreen, IPausable
         DrawParked(c, 300, 164);
 
         var actors = new List<(float y, System.Action draw)>();
-        actors.Add((pos.y, () => Overworld.Walker(c, A, X(pos.x), Y(pos.y), facing, moving ? walkT : 0)));
+        actors.Add((pos.y, () => Rider.Draw(c, X(pos.x), Y(pos.y), facing, moving ? walkT : 0, t)));
         foreach (var n in npcs)
         {
             var nn = n;
@@ -462,7 +468,7 @@ public class LasVegas : IScreen, IPausable
             c.Box(160 - w / 2, 164, w, 13, Pal.Navy, Pal.Yellow);
             c.TextCenter(prompt, 160, 168, Pal.Yellow, 1);
         }
-        else c.TextCenter("WASD: ANDAR   E: INTERAGIR   TAB: MISSOES   ESC: PAUSA", 160, 170, Pal.A(Pal.White, 220), 1, true);
+        else c.TextCenter(Rider.Hint, 160, 170, Pal.A(Pal.White, 220), 1, true);
 
         if (Input.GetKey(KeyCode.Tab)) Missions.DrawVegas(c);
         if (toastTime > 0)

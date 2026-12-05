@@ -59,7 +59,7 @@ public class RapBattle : IScreen, IPausable
     string feedback; Color32 feedbackColor;
     int lastBeat = -1;
 
-    public RapBattle(System.Action<bool> onDone) { this.onDone = onDone; Game.I.Music.SetMood(0.2f, false); }
+    public RapBattle(System.Action<bool> onDone) { this.onDone = onDone; Game.I.Music.Play(Song.Rap, 0.4f, false); }
 
     public bool Won => score >= WinScore;
     public void DebugPerfect() { score = 36; phase = Phase.End; }

@@ -5,6 +5,8 @@ sinuca do bairro para pagar os 100 pastéis do Beiçola no aniversário da sogra
 
 Paródia de fã, sem fins comerciais.
 
+![Capa](docs/capa.png)
+
 ![Menu](docs/menu.png)
 ![Mesa](docs/mesa.png)
 
@@ -81,7 +83,7 @@ Ao vencer o bairro, o carteiro traz o convite para o **Campeonato Estadual**, di
 
 Para gerar um save pronto para Copacabana, rode o jogo com `-preparesave`.
 
-## Las Vegas: o mundo final
+## Las Vegas
 
 O campeão estadual recebe um envelope dourado com uma carta de coringa: o **Campeonato Internacional de Sinuca**, em Las Vegas, valendo uma Porsche Macan zero. A van do aeroporto sai do fim da orla de Copacabana. Do aeroporto de Vegas dá para voltar a Copacabana ou ao bairro.
 
@@ -105,9 +107,42 @@ No Strip ficam a loja Tacos do Strip, o cassino Palácio Neon (caça-níquel com
 
 **Depois do final:** o mundo continua aberto. A Mega Arena vira o Torneio dos Campeões, com revanches mais difíceis contra Vader, Doctor Rey e Coringa valendo caixinha, além de revanche com o Batman. Na garagem você troca entre o táxi e o Batmóvel. Vader, Doctor Rey, Sabotage, Superman, Coringa e Batman entram no elenco jogável.
 
-**Mesas por mundo:** no bairro, madeira e feltro verde. Em Copacabana, borda preta e feltro azul. Em Vegas e na Batcaverna, neon, filete dourado e feltro roxo.
+**Mesas por mundo:** no bairro, madeira e feltro verde. Em Copacabana, borda preta e feltro azul. Em Vegas e na Batcaverna, neon, filete dourado e feltro roxo. No Arkham, aço com rebites e feltro vermelho; no esgoto, ferrugem e feltro verde-lodo.
 
 Para gerar um save pronto para Las Vegas, rode o jogo com `-preparevegas`.
+
+## Asilo Arkham: o pós-jogo
+
+Depois do final, o Batman (no Strip) ou o aeroporto de Vegas levam de Batwing ao **Asilo Arkham**, um mapa grande sob chuva. O Hugo Strange tomou o asilo e montou o **Torneio da Prisão**: cada detento que perde volta para a cela.
+
+| Fase | Rival | Prêmio |
+|---|---|---|
+| 1ª rodada | Pinguim | R$ 400 |
+| 2ª rodada | Ra's al Ghul | R$ 450 |
+| Quartas | Harley Quinn | R$ 500 |
+| Semi | Duas-Caras | R$ 600 |
+| Final | Hugo Strange | R$ 1000 |
+
+**Missões do Arkham:**
+
+| Missão | Como | Recompensa |
+|---|---|---|
+| Salvar o Jason Todd | Furtividade na Segurança Máxima: pegue a chave, abra a cela e fuja sem entrar na luz das lanternas | R$ 250 e libera o Jason |
+| Sinuca nos esgotos do Crocodilo | Partida na mesa do esgoto (bueiro no pátio) | R$ 250 e libera o Croc |
+| Tango com a Mulher-Gato | Ritmo de setas na ala psiquiátrica (70% de acertos) | R$ 200 e libera a Mulher-Gato |
+
+Pelo mapa: ala psiquiátrica, salão do torneio, segurança máxima com o Coringa na cela de vidro, estufa botânica, laboratório criogênico, diretoria do Strange, arquivo (biografias), mansão e estátua do fundador, mesa de chá abandonada, tanque de veneno, milharal com espantalho e **10 troféus da Charada** escondidos. Para um save pronto, rode com `-preparearkham`.
+
+## Sistemas
+
+- **Músicas por mundo e por modo** (`SambaSynth.Play(Song)`): samba de roda no bairro, bossa nova em Copacabana, lounge funk em Vegas, órgão e caixinha de música no Arkham; sinuca com faixa própria por mundo (inclusive o esgoto), rock de chip na corrida, batucada nos pênaltis, boom bap no rap, tango com bandoneon, trilha de furtividade, cassino, cutscene e créditos.
+- **Falas únicas** (`Lines.cs`): cada personagem tem voz própria para encaçapar, provocar, errar, falta, bola 8 e saída. Vale para o rival e para quem o jogador controla.
+- **Mundo aberto:** `F` entra e sai do carro (táxi ou Batmóvel, 2,6× mais rápido); `C` troca para outro personagem liberado.
+- **Opções** (menu e pausa): volume da música, dos efeitos, sensibilidade da mira, velocidade do texto e tela cheia.
+- **New Game+:** liberado depois do final. A CPU erra 40% menos e o relógio tem 3 s a menos. Elenco, tacos, roupas e conquistas ficam.
+- **Conquistas:** 18 conquistas. Liberar todas dá a roupa lendária **Rick Sanchez** do Acostinho no guarda-roupa.
+- **Biografias:** fichas de arquivo de cada personagem, com perfil e como ele entrou na história (no menu e no arquivo do Arkham).
+- **Elenco:** 23 jogáveis.
 
 ## Build e autoteste
 ```bash
@@ -178,5 +213,14 @@ Coloque fotos em `Assets/StreamingAssets/Retratos/<id>.png` (acostinho, bebela, 
 | `Football.cs` | Disputa de pênaltis no Maracanã |
 | `EndCredits.cs` | Créditos finais na Batcaverna |
 | `Cutscene.cs` | Cutscenes e roteiro |
-| `SambaSynth.cs` | Samba-soul procedural (surdo, tamborim, pandeiro, cavaco, baixo, cuíca) |
+| `SambaSynth.cs` | Sintetizador procedural com uma faixa por mundo e por modo |
+| `Arkham.cs` | Mundo do Asilo Arkham, missões e troféus |
+| `ArkhamArt.cs` | Cenários do Arkham, esgoto, ala psiquiátrica e salão do torneio |
+| `Stealth.cs` | Missão de furtividade do Jason Todd |
+| `Tango.cs` | Tango de setas com a Mulher-Gato |
+| `Lines.cs` | Falas de cada personagem durante a sinuca |
+| `Rider.cs` | Carro e troca de personagem no mundo aberto |
+| `Systems.cs` | Opções, conquistas e tela de conquistas |
+| `Bios.cs` | Arquivo de biografias |
+| `Cover.cs` | Capa do jogo |
 | `Sfx.cs` | Efeitos sonoros procedurais |

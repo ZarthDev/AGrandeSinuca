@@ -29,7 +29,7 @@ public class Casino : IScreen
     public void Update(float dt)
     {
         t += dt; msgTime -= dt; lever = Mathf.Max(0, lever - dt * 3);
-        Game.I.Music.SetMood(0.9f, true);
+        Game.I.Music.Play(Song.Casino, 0.9f, true);
         for (int i = stopped; i < 3; i++) reel[i] = Mathf.Repeat(reel[i] + dt * (14 + i * 3), Symbols.Length);
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Q)) { if (!Spinning) onDone(); return; }
         if (!Spinning)
@@ -73,6 +73,7 @@ public class Casino : IScreen
         if (win > 0)
         {
             Game.I.AddTaxiCash(win);
+            if (win >= Bet * 20) Game.I.CompleteQuest("jackpot");
             Say(win >= Bet * 20 ? "JACKPOT! +R$ " + win : "GANHOU R$ " + win + "!", Pal.Gold);
             Game.I.Sfx.Play(Game.I.Sfx.win);
         }

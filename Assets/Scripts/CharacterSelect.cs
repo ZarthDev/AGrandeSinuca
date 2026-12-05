@@ -16,6 +16,8 @@ public class CharacterSelect : IScreen
         "VENCA MORDECAI E RIGBY (MISSAO)", "VENCA O BAIANINHO EM COPACABANA",
         "VENCA O DARTH VADER EM LAS VEGAS", "VENCA O DOCTOR REY EM LAS VEGAS", "VENCA O SABOTAGE NA BATALHA DE RAP",
         "VENCA O SUPERMAN NO SALAO ESTRELA", "TERMINE O JOGO", "TERMINE O JOGO",
+        "VENCA O PINGUIM NO ARKHAM", "VENCA O RA'S AL GHUL NO ARKHAM", "VENCA A HARLEY QUINN NO ARKHAM", "VENCA O DUAS-CARAS NO ARKHAM",
+        "VENCA O HUGO STRANGE NA FINAL DO ARKHAM", "RESGATE O JASON TODD (ARKHAM)", "VENCA O CROCODILO NO ESGOTO", "DANCE TANGO COM A MULHER-GATO",
     };
 
     public CharacterSelect(string title, System.Action<Face> onPick, System.Action onBack)
@@ -24,9 +26,10 @@ public class CharacterSelect : IScreen
     }
 
     static int Count => Roster.All.Length;
-    static int CellX(int i) => 14 + (i % 3) * 64;
-    static int CellY(int i) => 26 + (i / 3) * 27;
-    const int CellH = 25;
+    const int Cols = 4;
+    static int CellX(int i) => 6 + (i % Cols) * 50;
+    static int CellY(int i) => 24 + (i / Cols) * 23;
+    const int CellH = 22, CellW = 48;
 
     public void Update(float dt)
     {
@@ -34,13 +37,13 @@ public class CharacterSelect : IScreen
         int prev = sel;
         if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) sel = (sel + 1) % Count;
         if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) sel = (sel + Count - 1) % Count;
-        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) sel = (sel + 3) % Count;
-        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) sel = (sel + Count - 3) % Count;
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) sel = (sel + Cols) % Count;
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) sel = (sel + Count - Cols) % Count;
         bool click = false;
         for (int i = 0; i < Count; i++)
         {
             var m = Game.I.Mouse;
-            if (m.x >= CellX(i) && m.x < CellX(i) + 60 && m.y >= CellY(i) && m.y < CellY(i) + CellH)
+            if (m.x >= CellX(i) && m.x < CellX(i) + CellW && m.y >= CellY(i) && m.y < CellY(i) + CellH)
             {
                 if (Game.I.MouseMoved) sel = i;
                 if (Game.I.Clicked && sel == i) click = true;
@@ -71,11 +74,11 @@ public class CharacterSelect : IScreen
             var (f, ab) = Roster.All[i];
             bool open = Roster.IsUnlocked(f), on = i == sel;
             int x = CellX(i), y = CellY(i);
-            c.Box(x, y, 60, CellH, on ? Pal.Navy : Pal.A(Pal.Black, 210), on ? Pal.Yellow : open ? Pal.DarkGray : Pal.A(Pal.DarkGray, 120));
-            if (open) Art.Portrait(c, f, x + 3, y + 2, 1, on && (int)(t * 6) % 2 == 0);
-            else { c.Rect(x + 4, y + 2, 16, 20, Pal.A(Pal.Black, 255)); c.Text("?", x + 10, y + 9, Pal.Gray); }
+            c.Box(x, y, CellW, CellH, on ? Pal.Navy : Pal.A(Pal.Black, 210), on ? Pal.Yellow : open ? Pal.DarkGray : Pal.A(Pal.DarkGray, 120));
+            if (open) Art.Portrait(c, f, x + 2, y + 1, 1, on && (int)(t * 6) % 2 == 0);
+            else { c.Rect(x + 2, y + 1, 16, 20, Pal.A(Pal.Black, 255)); c.Text("?", x + 8, y + 8, Pal.Gray); }
             string shortName = open ? Roster.DisplayName(f).Split(' ')[0] : "???";
-            c.Text(shortName.Length > 9 ? shortName.Substring(0, 9) : shortName, x + 22, y + 9, on ? Pal.Yellow : Pal.White);
+            c.Text(shortName.Length > 6 ? shortName.Substring(0, 6) : shortName, x + 20, y + 8, on ? Pal.Yellow : Pal.White);
         }
         var (sf, sab) = Roster.All[sel];
         bool sopen = Roster.IsUnlocked(sf);

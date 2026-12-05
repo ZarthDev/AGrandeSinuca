@@ -102,7 +102,8 @@ public class PoolGame : IScreen, IPausable
     readonly Ability ability;  // habilidade especial desse personagem
     bool foulForgiven;
 
-    float ShotClockMax => stage.shotClock * ability.clockMul;
+    float ShotClockMax => Mathf.Max(8f, stage.shotClock - (Game.I.Hard ? 3f : 0f)) * ability.clockMul;
+    float CpuError => stage.cpuError * (Game.I.Hard ? 0.6f : 1f);
 
     public PoolGame(StageInfo stage, int stageIndex, System.Action<bool, int> onFinish, Face player = null)
     {
@@ -117,7 +118,7 @@ public class PoolGame : IScreen, IPausable
         inventory.AddRange(Game.I.PendingPowers);
         Game.I.PendingPowers.Clear();
         if (ability.extraPower && inventory.Count < MaxInventory) inventory.Add(Random.Range(0, Art.PowerNames.Length));
-        Game.I.Music.SetMood(0.65f, false);
+        Game.I.Music.Play(SambaSynth.PoolSongFor(Art.World), 0.65f, false);
     }
 
     static int GroupOf(int n) => n == 0 ? -1 : n == 8 ? 3 : n < 8 ? Solids : Stripes;
@@ -210,6 +211,7 @@ public class PoolGame : IScreen, IPausable
             case State.Won:
             case State.Lost:
                 if (stateTime > 2.2f && (Game.I.Clicked || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)))
+                    if (state == State.Won && Game.I.Hard) Game.I.CompleteQuest("ngp_win");
                     onFinish(state == State.Won, 0);
                 break;
         }
@@ -221,7 +223,7 @@ public class PoolGame : IScreen, IPausable
     {
         Vector2 toMouse = Game.I.Mouse - Cue.p;
         if (Game.I.MouseMoved && toMouse.sqrMagnitude > 4) aimAngle = Mathf.Atan2(toMouse.y, toMouse.x);
-        float fine = Input.GetKey(KeyCode.LeftShift) ? 0.15f : 0.9f;
+        float fine = (Input.GetKey(KeyCode.LeftShift) ? 0.15f : 0.9f) * Options.AimSensitivity;
         if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) aimAngle -= fine * dt;
         if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) aimAngle += fine * dt;
         if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) spin = Mathf.Clamp(spin + 0.5f, -1, 1);
@@ -359,7 +361,7 @@ public class PoolGame : IScreen, IPausable
         if (ballInHand) PlaceCueForCpu();
         var plan = PlanShot(Cue.p, CpuGroup);
         cpuStartAngle = aimAngle;
-        cpuTargetAngle = plan.angle + Random.Range(-stage.cpuError, stage.cpuError) * ability.cpuErrorMul;
+        cpuTargetAngle = plan.angle + Random.Range(-CpuError, CpuError) * ability.cpuErrorMul;
         cpuPower = plan.power;
         spin = 0;
         Enter(State.CpuThink);
@@ -514,7 +516,7 @@ public class PoolGame : IScreen, IPausable
         if ((a.n == 8 || b.n == 8) && groupAtShot != Open && ownLeftAtShot == 0 && !eightCam)
         {
             eightCam = true; eightHold = 1.2f;
-            Game.I.Music.SetMood(0.2f, false);
+            Game.I.Music.Play(SambaSynth.PoolSongFor(Art.World), 0.2f, false);
         }
 
         if ((a.n == 0 || b.n == 0) && firstHit == 0)
@@ -736,41 +738,10 @@ public class PoolGame : IScreen, IPausable
     {
         if (!eightCam) return;
         eightCam = false; timeScale = 1f; zoom = 1f;
-        Game.I.Music.SetMood(0.65f, false);
+        Game.I.Music.Play(SambaSynth.PoolSongFor(Art.World), 0.65f, false);
     }
 
     // ---------------- Falas durante a partida ----------------
-
-    static readonly string[] AcostinhoPot =
-    {
-        "Bandeirada! Taximetro rodando!", "Isso e que e corrida certeira!", "Caiu que nem passageiro em dia de chuva!",
-        "Taxista, empresario, visionario... e craque!", "Anota ai, Bebela: mais uma!"
-    };
-    static readonly string[] AcostinhoOnCpuMiss =
-    {
-        "Ih, deu bandeira dois pra voce!", "Errou! O taxista agradece.", "Essa foi de marcha a re, hein!", "Pegou o caminho mais longo, foi?"
-    };
-    static readonly string[] AcostinhoMiss = { "Foi o buraco da rua, juro!", "A mesa ta torta, isso e sabotagem!", "Calma, calma. Tava so aquecendo." };
-
-    static string[] RivalBrag(Face f)
-    {
-        if (f == Cast.Tucao) return new[] { "Viu? Aprendi no fliperama!", "Toma, cunhado!", "Nem levantei do sofa pra essa." };
-        if (f == Cast.Lineuzinho) return new[] { "Calculado. Conforme a norma.", "Angulo de 42 graus. Exato.", "Dentro das especificacoes." };
-        if (f == Cast.Caco) return new[] { "Elegancia e isso, taxista.", "Ate na sinuca eu sou chique.", "Tacada de primeira classe!" };
-        if (f == Cast.Mordecai) return new[] { "Toca aqui, Rigby! Essa foi limpa!", "Isso sim e tacada de parque!", "Rigby, viu isso? Nem olhei!" };
-        if (f == Cast.Raimundo) return new[] { "Matematica pura, aluno!", "Isso vale nota dez!", "Geometria na veia!" };
-        return new[] { "Rei da cacapa, falei!", "Kombi nao perde, so demora.", "Vai pro acostamento, taxista!" };
-    }
-
-    static string[] RivalTaunt(Face f)
-    {
-        if (f == Cast.Tucao) return new[] { "Errou feio, hein, cunhado!", "Essa nem eu errava!", "Quer que eu te empreste o taco?" };
-        if (f == Cast.Lineuzinho) return new[] { "Tacada fora das especificacoes.", "Vou anotar isso no relatorio.", "Infracao grave, Acostinho." };
-        if (f == Cast.Caco) return new[] { "Que tacada mais popular!", "Errou? Tipico de quem anda de onibus.", "Que coisa mais suburbio!" };
-        if (f == Cast.Mordecai) return new[] { "Rigby ta rindo de voce, cara.", "Errou! Nem o Rigby erra essa!", "Taxista, isso foi muito fraco." };
-        if (f == Cast.Raimundo) return new[] { "Zero! Vai pra recuperacao!", "Nao estudou, ne, aluno?", "Errado! Senta la no fundo!" };
-        return new[] { "Volta pro ponto de taxi!", "Erro de principiante!", "Ta com o freio de mao puxado?" };
-    }
 
     static string Pick(string[] arr) => arr[Random.Range(0, arr.Length)];
 
@@ -782,21 +753,14 @@ public class PoolGame : IScreen, IPausable
         var rival = stage.rival;
         int group = ShooterGroup;
         bool onEight = group != Open && Remaining(group) == 0;
-        if (playerTurn)
-        {
-            if (foul) Bark(rival, "Falta! Bola na mao pra mim, " + (rival == Cast.Tucao ? "cunhado!" : "taxista!"));
-            else if (ownPotted && onEight) Bark(me, "Agora e a oito. Segura, Dona Nene!");
-            else if (ownPotted) Bark(me, breakShot ? "Saida de campeao! Taxista sabe largar!" : Pick(AcostinhoPot));
-            else if (Random.value < 0.7f) Bark(rival, Pick(RivalTaunt(rival)));
-            else Bark(me, Pick(AcostinhoMiss));
-        }
-        else
-        {
-            if (foul) Bark(me, "Falta! Me da essa branca aqui!");
-            else if (ownPotted && onEight) Bark(rival, "Agora e a oito. Ja era, taxista!");
-            else if (ownPotted) Bark(rival, Pick(RivalBrag(rival)));
-            else Bark(me, Pick(AcostinhoOnCpuMiss));
-        }
+        var shooter = playerTurn ? me : rival;
+        var other = playerTurn ? rival : me;
+        var sv = Lines.Of(shooter); var ov = Lines.Of(other);
+        if (foul) Bark(other, Pick(ov.foul));
+        else if (ownPotted && onEight) Bark(shooter, Pick(sv.eight));
+        else if (ownPotted) Bark(shooter, breakShot ? Pick(sv.brk) : Pick(sv.pot));
+        else if (Random.value < 0.7f) Bark(other, Pick(ov.taunt));
+        else Bark(shooter, Pick(sv.miss));
     }
 
     void DrawBark(PixelCanvas c)
@@ -821,7 +785,9 @@ public class PoolGame : IScreen, IPausable
     {
         if (background == null)
         {
-            if (Art.World == 3) VegasArt.Batcave(c, 0);
+            if (Art.World == 5) ArkhamArt.Hall(c, 0);
+            else if (Art.World == 4) ArkhamArt.Sewer(c, 0);
+            else if (Art.World == 3) VegasArt.Batcave(c, 0);
             else if (Art.World == 2) VegasArt.CasinoRoom(c, 0);
             else Art.BarRoom(c, 0, false);
             Art.Table(c, L, T, R, B, CornerPocket);

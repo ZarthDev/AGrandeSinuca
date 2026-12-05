@@ -35,7 +35,7 @@ public class Football : IScreen, IPausable
     public Football(System.Action<bool> onDone)
     {
         this.onDone = onDone;
-        Game.I.Music.SetMood(0.35f, true);
+        Game.I.Music.Play(Song.Football, 0.35f, true);
     }
 
     int HomeGoals => Count(homeShots);

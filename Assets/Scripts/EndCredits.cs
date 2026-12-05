@@ -6,7 +6,7 @@ public class EndCredits : IScreen
     readonly System.Action onDone;
     float t;
 
-    public EndCredits(System.Action onDone) { this.onDone = onDone; Game.I.Music.SetMood(0.5f, false); }
+    public EndCredits(System.Action onDone) { this.onDone = onDone; Game.I.Music.Play(Song.Credits, 0.5f, false); }
 
     int Total
     {

@@ -10,8 +10,8 @@ public class Outfit
     public Hat hat;
 }
 
-public enum Pattern { Retro, Plain, Floral, Suit, Collar, Tank, Bare }
-public enum Hat { None, Cap, Straw }
+public enum Pattern { Retro, Plain, Floral, Suit, Collar, Tank, Bare, LabCoat }
+public enum Hat { None, Cap, Straw, RickHair }
 
 /// <summary>Guarda-roupa do Acostinho: roupas compradas com a caixinha e a roupa em uso.</summary>
 public static class Outfits
@@ -30,7 +30,14 @@ public static class Outfits
             shirt = new Color32(36, 36, 44, 255), pants = new Color32(36, 36, 44, 255), pattern = Pattern.Suit },
         new Outfit { name = "SUNGA E CHAPEU", desc = "Pronto para o posto 6.", price = 50,
             shirt = Pal.Skin, pants = new Color32(40, 120, 220, 255), pattern = Pattern.Bare, hat = Hat.Straw },
+        new Outfit { name = "RICK SANCHEZ (LENDARIA)", desc = "Jaleco e cabelo espetado. Premio lendario.", price = -1,
+            shirt = new Color32(236, 240, 244, 255), pants = new Color32(120, 96, 70, 255), pattern = Pattern.LabCoat, hat = Hat.RickHair },
     };
+
+    public const int Legendary = 6;
+
+    /// <summary>Libera a roupa lendária (prêmio por completar todas as conquistas).</summary>
+    public static void UnlockLegendary() { owned |= 1 << Legendary; Save(); }
 
     static int owned = 1, equipped;
 
@@ -64,7 +71,7 @@ public static class Outfits
 
     public static bool Buy(int i)
     {
-        if (Owns(i) || Game.I.TaxiCash < All[i].price) return false;
+        if (Owns(i) || All[i].price < 0 || Game.I.TaxiCash < All[i].price) return false;
         Game.I.AddTaxiCash(-All[i].price);
         owned |= 1 << i;
         equipped = i;
@@ -103,6 +110,12 @@ public static class Outfits
             case Pattern.Tank:
                 if (!side) { c.Rect(x, torsoY + 1, 2, 5, Pal.Skin); c.Rect(x + 12, torsoY + 1, 2, 5, Pal.Skin); }
                 break;
+            case Pattern.LabCoat:
+                // jaleco branco aberto sobre camisa azul-clara, calça marrom
+                if (front) { c.Rect(x + 5, torsoY, 4, legY - torsoY - 1, new Color32(150, 200, 230, 255)); c.Set(x + 4, torsoY + 1, new Color32(200, 204, 210, 255)); c.Set(x + 9, torsoY + 1, new Color32(200, 204, 210, 255)); }
+                c.Rect(x + 1, legY - 1, 12, 3, o.shirt);
+                if (front) { c.Set(x + 6, headY + 8, new Color32(160, 220, 120, 255)); c.Set(x + 6, headY + 9, new Color32(160, 220, 120, 255)); }
+                break;
             case Pattern.Bare:
                 if (front) { c.Set(x + 5, torsoY + 3, Pal.SkinDark); c.Set(x + 8, torsoY + 3, Pal.SkinDark); }
                 break;
@@ -115,6 +128,14 @@ public static class Outfits
             case Hat.Straw:
                 c.Rect(x, headY + 1, 14, 1, new Color32(220, 190, 110, 255)); c.Rect(x + 2, headY - 3, 10, 4, new Color32(236, 206, 120, 255));
                 c.Rect(x + 2, headY, 10, 1, Pal.Red);
+                break;
+            case Hat.RickHair:
+                // cabelo azul-acinzentado espetado para cima, monocelha
+                var rh = new Color32(170, 206, 230, 255);
+                c.Rect(x + 3, headY - 1, 8, 3, rh);
+                for (int k = 0; k < 5; k++) { c.Rect(x + 2 + k * 2, headY - 4 + k % 2, 2, 3, rh); }
+                c.Rect(x + 1, headY + 1, 2, 3, rh); c.Rect(x + 11, headY + 1, 2, 3, rh);
+                if (dir != 1) c.Rect(x + 4, headY + 3, 6, 1, new Color32(120, 150, 170, 255));
                 break;
         }
     }
@@ -131,7 +152,7 @@ public class Wardrobe : IScreen
 
     public Wardrobe(string title, System.Action onDone) { this.title = title; this.onDone = onDone; }
 
-    static int RowY(int i) => 32 + i * 20;
+    static int RowY(int i) => 28 + i * 19;
 
     public void Update(float dt)
     {
@@ -154,6 +175,7 @@ public class Wardrobe : IScreen
     {
         var o = Outfits.All[sel];
         if (Outfits.Owns(sel)) { Outfits.Equip(sel); Say("VESTIU: " + o.name); Game.I.Sfx.Play(Game.I.Sfx.blip); }
+        else if (o.price < 0) { Say("LENDARIA: LIBERE TODAS AS CONQUISTAS."); Game.I.Sfx.Play(Game.I.Sfx.miss); }
         else if (Outfits.Buy(sel)) { Say("COMPROU: " + o.name + "!"); Game.I.Sfx.Play(Game.I.Sfx.win); }
         else { Say("FALTA R$ " + (o.price - Game.I.TaxiCash) + " NA CAIXINHA."); Game.I.Sfx.Play(Game.I.Sfx.miss); }
     }
@@ -176,7 +198,7 @@ public class Wardrobe : IScreen
             c.Rect(14, y + 4, 10, 10, o.shirt); c.Rect(14, y + 11, 10, 3, o.pants);
             c.Text(o.name, 30, y + 3, on ? Pal.Yellow : Pal.White);
             c.Text(o.desc, 30, y + 10, Pal.Gray);
-            string tag = Outfits.Equipped == i ? "VESTIDO" : Outfits.Owns(i) ? "SEU" : "R$ " + o.price;
+            string tag = Outfits.Equipped == i ? "VESTIDO" : Outfits.Owns(i) ? "SEU" : o.price < 0 ? "BLOQUEADA" : "R$ " + o.price;
             var col = Outfits.Equipped == i ? Pal.Lime : Outfits.Owns(i) ? Pal.Cyan : (Game.I.TaxiCash >= o.price ? Pal.Gold : Pal.Red);
             c.Text(tag, 206 - PixelCanvas.TextWidth(PixelCanvas.Clean(tag)), y + 3, col);
         }

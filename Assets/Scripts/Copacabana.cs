@@ -76,7 +76,7 @@ public class Copacabana : IScreen, IPausable
     public void Update(float dt)
     {
         t += dt; toastTime -= dt;
-        Game.I.Music.SetMood(0.5f, true);
+        Game.I.Music.Play(Song.Copa, 0.5f, true);
 
         Vector2 input = Vector2.zero;
         if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;
@@ -89,11 +89,14 @@ public class Copacabana : IScreen, IPausable
             input.Normalize();
             if (Mathf.Abs(input.x) > Mathf.Abs(input.y)) facing = input.x < 0 ? 2 : 3;
             else facing = input.y < 0 ? 1 : 0;
-            Move(new Vector2(input.x * Speed * dt, 0));
-            Move(new Vector2(0, input.y * Speed * dt));
+            Move(new Vector2(input.x * Speed * Rider.SpeedMul * dt, 0));
+            Move(new Vector2(0, input.y * Speed * Rider.SpeedMul * dt));
             walkT += dt;
         }
         Follow();
+
+        var riderMsg = Rider.HandleKeys(facing);
+        if (riderMsg != null) Toast(riderMsg);
 
         if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
         {
@@ -369,7 +372,7 @@ public class Copacabana : IScreen, IPausable
         DrawParkedTaxi(c, 240, 164);
 
         var actors = new List<(float y, System.Action draw)>();
-        actors.Add((pos.y, () => Overworld.Walker(c, A, X(pos.x), Y(pos.y), facing, moving ? walkT : 0)));
+        actors.Add((pos.y, () => Rider.Draw(c, X(pos.x), Y(pos.y), facing, moving ? walkT : 0, t)));
         foreach (var n in npcs)
         {
             var nn = n;
@@ -503,7 +506,7 @@ public class Copacabana : IScreen, IPausable
             c.Box(160 - w / 2, 164, w, 13, Pal.Navy, Pal.Yellow);
             c.TextCenter(prompt, 160, 168, Pal.Yellow, 1);
         }
-        else c.TextCenter("WASD: ANDAR   E: INTERAGIR   TAB: MISSOES   ESC: PAUSA", 160, 170, Pal.A(Pal.White, 220), 1, true);
+        else c.TextCenter(Rider.Hint, 160, 170, Pal.A(Pal.White, 220), 1, true);
 
         if (Input.GetKey(KeyCode.Tab)) Missions.DrawCopacabana(c);
         if (toastTime > 0)

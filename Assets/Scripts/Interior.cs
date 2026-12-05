@@ -60,7 +60,7 @@ public class Interior : IScreen, IPausable
     public void Update(float dt)
     {
         t += dt;
-        Game.I.Music.SetMood(0.35f, false);
+        Game.I.Music.Play(Song.Bairro, 0.35f, false);
 
         Vector2 input = Vector2.zero;
         if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;

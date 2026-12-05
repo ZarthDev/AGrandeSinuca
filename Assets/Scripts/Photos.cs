@@ -86,8 +86,12 @@ public static class Photos
         if (f != Cast.Acostinho) f.shirt = shirt;
     }
 
+    /// <summary>Quando ligado, desenha os retratos à mão (a capa não leva fotos de pessoas reais).</summary>
+    public static bool Suppressed;
+
     public static bool Has(string id)
     {
+        if (Suppressed) return false;
         if (entries == null) LoadAll();
         return id != null && entries.ContainsKey(id);
     }

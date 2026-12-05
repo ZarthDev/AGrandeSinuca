@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black, Beach, Stadium, Studio, Vegas, Casino, Arena, Batcave }
+public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black, Beach, Stadium, Studio, Vegas, Casino, Arena, Batcave, Arkham, Ward, Sewer, Office, Hall }
 
 /// <summary>Uma fala: cenário, quem está à esquerda e à direita, e quem fala.</summary>
 public class Beat
@@ -55,7 +55,7 @@ public class Cutscene : IScreen
     {
         this.beats = beats;
         this.onDone = onDone;
-        Game.I.Music.SetMood(0.45f, false);
+        Game.I.Music.Play(Song.Cutscene, 0.45f, false);
     }
 
     Beat Cur => beats[index];
@@ -64,7 +64,7 @@ public class Cutscene : IScreen
     {
         t += dt;
         int before = (int)typed;
-        typed += dt * CharsPerSecond;
+        typed += dt * CharsPerSecond * Options.TextSpeed;
         int len = PixelCanvas.Clean(Cur.text).Length;
         if ((int)typed != before && (int)typed < len && (int)typed % 2 == 0) Game.I.Sfx.Play(Game.I.Sfx.type, 0.4f);
 
@@ -149,6 +149,11 @@ public class Cutscene : IScreen
             case Bg.Casino: VegasArt.Casino(c, t); break;
             case Bg.Arena: VegasArt.Arena(c, t); break;
             case Bg.Batcave: VegasArt.Batcave(c, t); break;
+            case Bg.Arkham: ArkhamArt.Courtyard(c, t); break;
+            case Bg.Ward: ArkhamArt.Ward(c, t); break;
+            case Bg.Sewer: ArkhamArt.Sewer(c, t); break;
+            case Bg.Office: ArkhamArt.Office(c, t); break;
+            case Bg.Hall: ArkhamArt.Hall(c, t); break;
             default: c.Clear(Pal.Black); break;
         }
         if (b.taxi) Art.Taxi(c, 138, 100, t);
@@ -454,5 +459,87 @@ public static class Story
         new Beat(Bg.House, A, Cast.Nene, Cast.Nene, "No bairro, a noticia corre: os pasteis voltaram ao preco justo. A dona Nene chora de alegria."),
         new Beat(Bg.Pastelaria, A, Cast.Beicola, Cast.Beicola, "PASTEL A TRES REAIS! Por conta do Acostinho, o taxista que derrubou o Coringa!"),
         new Beat(Bg.Black, null, null, null, "FIM. Obrigado por jogar! O mundo continua aberto: revanches no Torneio dos Campeoes, missoes, cassino e o Batmovel te esperam."),
+    };
+
+    // ---------------- Asilo Arkham (pós-jogo) ----------------
+
+    public static List<Beat> ChegadaArkham => new List<Beat>
+    {
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Taxista. O Hugo Strange assumiu o Asilo Arkham. Ele montou um torneio de sinuca entre os detentos."),
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Quem vencer ganha a liberdade. Se um deles levar o titulo, Gotham inteira paga a conta."),
+        new Beat(Bg.Batcave, A, Cast.Batman, A, "E por que eu? Eu sou taxista, Batman. Meu superpoder e achar atalho no transito."),
+        new Beat(Bg.Batcave, A, Cast.Batman, Cast.Batman, "Porque o Strange convidou voce pelo nome. Ele estudou cada tacada sua. Quer provar que pode prever o campeao."),
+        new Beat(Bg.Arkham, A, null, null, "Uma viagem de Batwing depois, a chuva nao para. Os portoes do Arkham rangem como freio de onibus velho."),
+        new Beat(Bg.Arkham, A, Cast.Strange, Cast.Strange, "Senhor Carrara. Bem-vindo ao meu laboratorio. Cinco partidas. Cada detento que voce vencer volta para a cela."),
+        new Beat(Bg.Arkham, A, Cast.Strange, Cast.Strange, "Perca uma vez e ele sai pela porta da frente. Fascinante, nao? Nao ha pressao maior para uma mente comum."),
+        new Beat(Bg.Arkham, A, Cast.Strange, A, "Mente comum? Doutor, eu negocio corrida com bebado as quatro da manha. Pressao e meu cafe."),
+        new Beat(Bg.Black, null, null, null, "TORNEIO DA PRISAO NO PATIO CENTRAL. Explore o asilo: ha missoes, trofeus da Charada escondidos e muitas celas curiosas."),
+    };
+
+    public static List<Beat> ArkBefore(int i)
+    {
+        var r = Game.Prisao[i].rival;
+        switch (i)
+        {
+            case 0: return new List<Beat>
+            {
+                new Beat(Bg.Hall, A, r, r, "Uenk! Um taxista? Eu tenho frota de submarino, rapaz. Vamos ver quem domina as aguas desta mesa."),
+                new Beat(Bg.Hall, A, r, A, "Submarino nao pega passageiro na Avenida Brasil. Bora."),
+            };
+            case 1: return new List<Beat>
+            {
+                new Beat(Bg.Hall, A, r, r, "Vivi seculos, taxista. Ja joguei sinuca com reis. Voce e apenas uma nota de rodape."),
+                new Beat(Bg.Hall, A, r, A, "Nota de rodape e o que meu taximetro cobra a mais. Senta que a corrida ja comecou."),
+            };
+            case 2: return new List<Beat>
+            {
+                new Beat(Bg.Hall, A, r, r, "Ooolha so, o taxista que pegou o Pudinzinho! Vou te dar uma marretada de taco, docinho!"),
+                new Beat(Bg.Hall, A, r, A, "Moca, com todo respeito: o seu namorado ainda me deve uma corrida."),
+            };
+            case 3: return new List<Beat>
+            {
+                new Beat(Bg.Hall, A, r, r, "Cara, eu jogo. Coroa, voce joga. A moeda decide quem comeca. A moeda decide tudo."),
+                new Beat(Bg.Hall, A, r, A, "Eu tambem decido tudo no cara ou coroa. Ate o sabor do pastel. Da a moeda."),
+            };
+            default: return new List<Beat>
+            {
+                new Beat(Bg.Office, A, r, r, "Analisei cada partida sua. Voce mira para a direita quando esta nervoso. Voce esta nervoso agora."),
+                new Beat(Bg.Office, A, r, A, "Doutor, eu tenho tique na direita porque o retrovisor do taxi e quebrado. Nao e nervoso. E mecanica."),
+                new Beat(Bg.Office, A, r, r, "Se eu vencer, o Protocolo Sinuca se espalha por Gotham. Mesas em cada esquina, e eu prevendo cada tacada."),
+            };
+        }
+    }
+
+    public static List<Beat> ArkAfter(int i)
+    {
+        var r = Game.Prisao[i].rival;
+        string line;
+        switch (i)
+        {
+            case 0: line = "Uenk... meu guarda-chuva vai ter que esperar mais um pouco. De volta ao Iceberg da cela."; break;
+            case 1: line = "Impressionante. Nem o Poco de Lazaro me ensinou a perder com dignidade. Ate a proxima vida."; break;
+            case 2: line = "Ah, que sem graca! Mas voce tem estilo, taxista. Vou desenhar um coracaozinho na sua placa."; break;
+            case 3: line = "A moeda caiu do seu lado. Desta vez. Uma face de mim concorda, a outra vai querer revanche."; break;
+            default: line = "Impossivel... meus calculos... A variavel taxista nao estava no modelo."; break;
+        }
+        return new List<Beat> { new Beat(i == 4 ? Bg.Office : Bg.Hall, A, r, r, line) };
+    }
+
+    public static List<Beat> ArkDefeat(int i)
+    {
+        var r = Game.Prisao[i].rival;
+        return new List<Beat>
+        {
+            new Beat(Bg.Hall, A, r, r, i == 4 ? "Exatamente como previ. Volte quando quiser ser estudado de novo." : "Hahaha! A porta da frente fica pra outro dia, mas o titulo e meu... por enquanto."),
+            new Beat(Bg.Hall, A, Cast.Batman, Cast.Batman, "Os guardas seguraram a saida. Voce tem outra chance. Respire e volte ao patio."),
+        };
+    }
+
+    public static List<Beat> ArkFinal => new List<Beat>
+    {
+        new Beat(Bg.Office, A, Cast.Batman, Cast.Batman, "Protocolo Sinuca cancelado. Os detentos ficam. O Strange vai para uma cela com vista para a parede."),
+        new Beat(Bg.Office, A, Cast.Batman, A, "Batman, se precisar de taxi em Gotham, liga. Faco preco de heroi."),
+        new Beat(Bg.Office, A, Cast.Batman, Cast.Batman, "Ja tenho carro. Mas Gotham precisa de gente que nao desiste da mesa. Obrigado, Acostinho."),
+        new Beat(Bg.Arkham, A, null, null, "ALTA MEDICA! Torneio da prisao vencido. O Arkham segue aberto para explorar, com revanches no salao do torneio."),
     };
 }

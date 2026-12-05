@@ -29,6 +29,16 @@ public static class Missions
         ("fim", "CAMPEONATO INTERNACIONAL", "MEGA ARENA: VADER, DOCTOR REY E CORINGA"),
     };
 
+    static readonly (string key, string title, string hint)[] Ark =
+    {
+        (Arkham.JasonKey, "RESGATAR O JASON TODD DO ASILO", "SEGURANCA MAXIMA"),
+        (Arkham.CrocKey, "SINUCA NOS ESGOTOS DO CROCODILO", "BUEIRO NO MEIO DO PATIO"),
+        (Arkham.TangoKey, "DANCAR TANGO COM A MULHER-GATO", "ALA PSIQUIATRICA"),
+        ("arkham_fim", "TORNEIO DA PRISAO", "SALAO DO TORNEIO: 5 DETENTOS"),
+    };
+
+    public static void DrawArkham(PixelCanvas c) => Draw(c, Ark, "MISSOES DO ARKHAM  (TROFEUS: " + Arkham.TrophiesFound + "/" + Arkham.TrophyCount + ")");
+
     public static void DrawVegas(PixelCanvas c) => Draw(c, Vegas, "MISSOES DE LAS VEGAS");
 
     /// <summary>Painel com as missões, mostrado enquanto TAB estiver pressionado.</summary>

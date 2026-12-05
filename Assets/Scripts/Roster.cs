@@ -37,6 +37,14 @@ public static class Roster
         (Cast.Superman, new Ability { name = "SUPERFORCA", desc = "TACADAS 40% MAIS FORTES E CACAPAS MAIORES.", powerMul = 1.4f, pocketMul = 1.15f }),
         (Cast.Coringa, new Ability { name = "CAOS", desc = "PODER EXTRA E O RIVAL ERRA DE TANTO RIR.", extraPower = true, cpuErrorMul = 1.3f }),
         (Cast.Batman, new Ability { name = "CINTO DE UTILIDADES", desc = "PODER EXTRA, MIRA LONGA E 1A FALTA PERDOADA.", extraPower = true, aimBonus = 100, forgiveFoul = true }),
+        (Cast.Pinguim, new Ability { name = "GUARDA-CHUVA", desc = "MIRA LONGA E 1A FALTA PERDOADA.", aimBonus = 90, forgiveFoul = true }),
+        (Cast.Ras, new Ability { name = "POCO DE LAZARO", desc = "MUITO TEMPO E EFEITO DE MESTRE.", clockMul = 1.8f, spinMul = 1.7f }),
+        (Cast.Harley, new Ability { name = "MARRETADA", desc = "TACADAS 35% MAIS FORTES E PODER EXTRA.", powerMul = 1.35f, extraPower = true }),
+        (Cast.DuasCaras, new Ability { name = "CARA OU COROA", desc = "CACAPAS MAIORES E O RIVAL ERRA MAIS.", pocketMul = 1.2f, cpuErrorMul = 1.25f }),
+        (Cast.Strange, new Ability { name = "PROTOCOLO 10", desc = "PREVE TUDO: MIRA ENORME, RIVAL NERVOSO.", aimBonus = 180, cpuErrorMul = 1.3f }),
+        (Cast.Jason, new Ability { name = "CAPUZ VERMELHO", desc = "FORCA, CACAPAS MAIORES E MIRA LONGA.", powerMul = 1.2f, pocketMul = 1.2f, aimBonus = 60 }),
+        (Cast.Croc, new Ability { name = "MORDIDA", desc = "TACADAS 50% MAIS FORTES.", powerMul = 1.5f }),
+        (Cast.Catwoman, new Ability { name = "SETE VIDAS", desc = "1A FALTA PERDOADA, EFEITO E TEMPO EXTRA.", forgiveFoul = true, spinMul = 1.6f, clockMul = 1.4f }),
     };
 
     static string Key(Face f) => "unl_" + f.id;

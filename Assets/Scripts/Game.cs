@@ -47,6 +47,16 @@ public class Game : MonoBehaviour
         new StageInfo { title = "FINAL: CORINGA", rival = Cast.Coringa, cpuError = 0.008f, shotClock = 15, prize = 0, batmanCrash = true },
     };
 
+    /// <summary>Torneio da prisão no Asilo Arkham (pós-jogo). O chefe final é o Hugo Strange.</summary>
+    public static readonly StageInfo[] Prisao =
+    {
+        new StageInfo { title = "1A RODADA: PINGUIM", rival = Cast.Pinguim, cpuError = 0.0095f, shotClock = 15, prize = 400 },
+        new StageInfo { title = "2A RODADA: RA'S AL GHUL", rival = Cast.Ras, cpuError = 0.0085f, shotClock = 15, prize = 450 },
+        new StageInfo { title = "QUARTAS: HARLEY QUINN", rival = Cast.Harley, cpuError = 0.008f, shotClock = 14, prize = 500 },
+        new StageInfo { title = "SEMI: DUAS-CARAS", rival = Cast.DuasCaras, cpuError = 0.0072f, shotClock = 14, prize = 600 },
+        new StageInfo { title = "FINAL: HUGO STRANGE", rival = Cast.Strange, cpuError = 0.006f, shotClock = 13, prize = 1000 },
+    };
+
     public static readonly StageInfo[] Stages =
     {
         new StageInfo { title = "1A RODADA: TUCAO", rival = Cast.Tucao, cpuError = 0.09f, shotClock = 30, prize = 150 },
@@ -62,7 +72,8 @@ public class Game : MonoBehaviour
     bool paused;
     int pauseSel;
     float pauseT;
-    static readonly string[] PauseOptions = { "CONTINUAR", "MENU PRINCIPAL" };
+    static readonly string[] PauseOptions = { "CONTINUAR", "OPCOES", "MENU PRINCIPAL" };
+    OptionsPanel pauseOptions;
 
     /// <summary>Poderes ganhos no bairro, entregues no início da próxima partida.</summary>
     public readonly System.Collections.Generic.List<int> PendingPowers = new System.Collections.Generic.List<int>();
@@ -88,6 +99,7 @@ public class Game : MonoBehaviour
         gameObject.AddComponent<AudioListener>();
 
         Canvas = new PixelCanvas();
+        Options.Load();
 
         var musicGo = new GameObject("Samba");
         musicGo.transform.SetParent(transform);
@@ -104,7 +116,7 @@ public class Game : MonoBehaviour
 
     // ---------------- Fluxo da campanha ----------------
 
-    public void SetScreen(IScreen s) { screen = s; fade = 1f; paused = false; }
+    public void SetScreen(IScreen s) { screen = s; fade = 1f; paused = false; pauseOptions = null; }
 
     public void GoToMenu() => SetScreen(new MainMenu());
 
@@ -206,6 +218,7 @@ public class Game : MonoBehaviour
     public void GoToVegas()
     {
         Art.World = 2;
+        Remember("vegas");
         if (!QuestDone("vegas"))
         {
             CompleteQuest("vegas");
@@ -281,6 +294,94 @@ public class Game : MonoBehaviour
             }, f)), BackToVegas));
     }
 
+    // ---------------- Asilo Arkham (pós-jogo) ----------------
+
+    public int ArkStage => Testing ? arkTest : PlayerPrefs.GetInt("ark", 0);
+    int arkTest;
+
+    void SetArkStage(int v)
+    {
+        arkTest = v;
+        if (Testing) return;
+        PlayerPrefs.SetInt("ark", v);
+        PlayerPrefs.Save();
+    }
+
+    public bool ArkhamDone => QuestDone("arkham_fim");
+
+    void Remember(string world) { if (!Testing) { PlayerPrefs.SetString("lastworld", world); PlayerPrefs.Save(); } }
+
+    /// <summary>Vai para o Asilo Arkham de Batwing. Na primeira vez passa a cutscene de chegada.</summary>
+    public void GoToArkham()
+    {
+        Remember("arkham");
+        if (!QuestDone("arkham"))
+        {
+            CompleteQuest("arkham");
+            SetScreen(new Cutscene(Story.ChegadaArkham, () => SetScreen(new Arkham())));
+        }
+        else SetScreen(new Arkham());
+    }
+
+    public void BackToArkham() => SetScreen(new Arkham());
+
+    /// <summary>Escolhe o personagem e joga a fase atual do torneio da prisão.</summary>
+    public void StartPrisao()
+    {
+        int i = ArkStage;
+        if (i >= Prisao.Length) return;
+        SetScreen(new Cutscene(Story.ArkBefore(i), () =>
+            SetScreen(new CharacterSelect("TORNEIO DA PRISAO: QUEM JOGA?", f =>
+            {
+                Art.World = 5;
+                SetScreen(new PoolGame(Prisao[i], -1, (won, pts) => FinishPrisao(i, won), f));
+            }, BackToArkham))));
+    }
+
+    void FinishPrisao(int i, bool won)
+    {
+        if (!won) { SetScreen(new Cutscene(Story.ArkDefeat(i), BackToArkham)); return; }
+        SetArkStage(i + 1);
+        AddTaxiCash(Prisao[i].prize);
+        var rival = Prisao[i].rival;
+        var beats = Story.ArkAfter(i);
+        beats.Insert(1, new Beat(Bg.Arkham, Cast.Acostinho, rival, null, "VITORIA! Caixinha +R$ " + Prisao[i].prize + "."));
+        if (Roster.Unlock(rival)) beats.Add(Roster.UnlockBeat(rival, Bg.Arkham));
+        if (i == Prisao.Length - 1)
+        {
+            CompleteQuest("arkham_fim");
+            beats.AddRange(Story.ArkFinal);
+        }
+        SetScreen(new Cutscene(beats, BackToArkham));
+    }
+
+    /// <summary>Partida avulsa numa mesa do Arkham (missões do Crocodilo e afins).</summary>
+    public void PlayArkhamMatch(StageInfo info, int world, System.Action<bool> done)
+    {
+        SetScreen(new CharacterSelect(info.title + ": QUEM JOGA?", f =>
+        {
+            Art.World = world;
+            SetScreen(new PoolGame(info, -1, (won, pts) => done(won), f));
+        }, BackToArkham));
+    }
+
+    // ---------------- New Game+ ----------------
+
+    /// <summary>New Game+: a CPU erra bem menos e o relógio é mais curto. Elenco, tacos, roupas e conquistas ficam.</summary>
+    public bool Hard => Testing ? hardTest : PlayerPrefs.GetInt("ngp", 0) == 1;
+    bool hardTest;
+    public void DebugHard(bool on) => hardTest = on;
+
+    static readonly string[] StoryKeys = { "stage", "money", "est", "intl", "ark", "lastworld", "q_bairro", "q_chegada", "q_vegas", "q_fim", "q_arkham", "q_arkham_fim" };
+
+    public void StartNewGamePlus()
+    {
+        foreach (var k in StoryKeys) PlayerPrefs.DeleteKey(k);
+        PlayerPrefs.SetInt("ngp", 1);
+        PlayerPrefs.Save();
+        NewGame();
+    }
+
     /// <summary>Vai para a orla de Copacabana. Na primeira vez passa a cutscene de chegada.</summary>
     public void GoToCopacabana()
     {
@@ -337,6 +438,22 @@ public class Game : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    /// <summary>Save pronto para o Arkham: história de Vegas terminada.</summary>
+    public static void PrepareArkhamSave()
+    {
+        PrepareVegasSave();
+        PlayerPrefs.SetInt("q_vegas", 1);
+        PlayerPrefs.SetInt("intl", Internacional.Length);
+        PlayerPrefs.SetInt("q_fim", 1);
+        PlayerPrefs.SetInt("q_batmovel", 1);
+        foreach (var s in Internacional) PlayerPrefs.SetInt("q_unl_" + s.rival.id, 1);
+        PlayerPrefs.SetInt("q_unl_batman", 1);
+        PlayerPrefs.SetInt("ark", 0);
+        PlayerPrefs.DeleteKey("q_arkham");
+        PlayerPrefs.SetInt("taxi", Mathf.Max(PlayerPrefs.GetInt("taxi", 0), 1200));
+        PlayerPrefs.Save();
+    }
+
     public static void PrepareCopacabanaSave()
     {
         PlayerPrefs.SetInt("stage", Stages.Length - 1);
@@ -360,6 +477,7 @@ public class Game : MonoBehaviour
     {
         Money = PlayerPrefs.GetInt("money", 0);
         PendingPowers.Clear();
+        if (QuestDone("arkham") && PlayerPrefs.GetString("lastworld", "") == "arkham") { GoToArkham(); return; }
         if (QuestDone("vegas")) { GoToVegas(); return; }
         if (BairroDone) { GoToCopacabana(); return; }
         GoToBairro(Mathf.Clamp(PlayerPrefs.GetInt("stage", 0), 0, Stages.Length - 1));
@@ -439,6 +557,8 @@ public class Game : MonoBehaviour
         else screen?.Update(dt);
         screen?.Draw(Canvas);
         if (paused) DrawPause(Canvas);
+        Achievements.Tick(dt, screen is MainMenu || screen is Cover);
+        Achievements.DrawToast(Canvas);
 
         if (fade > 0)
         {
@@ -451,12 +571,13 @@ public class Game : MonoBehaviour
     void UpdatePause(float dt)
     {
         pauseT += dt;
+        if (pauseOptions != null) { if (pauseOptions.Update(dt)) pauseOptions = null; return; }
         int prev = pauseSel;
         if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) pauseSel = (pauseSel + 1) % PauseOptions.Length;
         if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) pauseSel = (pauseSel + PauseOptions.Length - 1) % PauseOptions.Length;
         bool mouseOn = false;
         for (int i = 0; i < PauseOptions.Length; i++)
-            if (Mathf.Abs(Mouse.y - (88 + i * 14 + 3)) < 6 && Mathf.Abs(Mouse.x - 160) < 50)
+            if (Mathf.Abs(Mouse.y - (82 + i * 14 + 3)) < 6 && Mathf.Abs(Mouse.x - 160) < 50)
             {
                 if (MouseMoved) pauseSel = i;
                 mouseOn = pauseSel == i;
@@ -465,23 +586,25 @@ public class Game : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || (Clicked && mouseOn))
         {
             Sfx.Play(Sfx.power);
+            if (pauseSel == 1) { pauseOptions = new OptionsPanel(); return; }
             paused = false;
-            if (pauseSel == 1) GoToMenu();
+            if (pauseSel == 2) GoToMenu();
         }
     }
 
     void DrawPause(PixelCanvas c)
     {
         c.Darken(0, 0, PixelCanvas.W, PixelCanvas.H, 150);
-        c.Box(100, 60, 120, 64, Pal.Navy, Pal.Yellow);
-        c.TextCenter("PAUSADO", 160, 66, Pal.Yellow, 2);
+        if (pauseOptions != null) { pauseOptions.Draw(c); return; }
+        c.Box(100, 56, 120, 76, Pal.Navy, Pal.Yellow);
+        c.TextCenter("PAUSADO", 160, 62, Pal.Yellow, 2);
         for (int i = 0; i < PauseOptions.Length; i++)
         {
             bool on = i == pauseSel;
-            c.TextCenter(PauseOptions[i], 160, 88 + i * 14, on ? Pal.Yellow : Pal.White, 1);
-            if (on) Art.Ball(c, 160 - PixelCanvas.TextWidth(PauseOptions[i]) / 2 - 9 + Mathf.RoundToInt(Mathf.Sin(pauseT * 10) * 2), 90 + i * 14, 3.5f, 0);
+            c.TextCenter(PauseOptions[i], 160, 82 + i * 14, on ? Pal.Yellow : Pal.White, 1);
+            if (on) Art.Ball(c, 160 - PixelCanvas.TextWidth(PauseOptions[i]) / 2 - 9 + Mathf.RoundToInt(Mathf.Sin(pauseT * 10) * 2), 84 + i * 14, 3.5f, 0);
         }
-        c.TextCenter("PROGRESSO SALVO NO BAIRRO", 160, 115, Pal.Gray, 1);
+        c.TextCenter(Hard ? "NEW GAME+ ATIVO" : "PROGRESSO SALVO AUTOMATICAMENTE", 160, 124, Hard ? Pal.Red : Pal.Gray, 1);
     }
 
     /// <summary>Maior escala inteira que cabe na janela, para pixels nítidos.</summary>

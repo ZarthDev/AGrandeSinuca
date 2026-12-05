@@ -40,7 +40,7 @@ public class TaxiRide : IScreen, IPausable
     public TaxiRide(System.Action onDone)
     {
         this.onDone = onDone;
-        Game.I.Music.SetMood(0.6f, true);
+        Game.I.Music.Play(Song.Race, 0.6f, true);
     }
 
     /// <summary>Corrida especial de missão (Acapulco, estúdio...). onMission recebe se o passageiro chegou.</summary>
@@ -51,7 +51,7 @@ public class TaxiRide : IScreen, IPausable
         passenger = mission.passenger;
         rideLeft = mission.distance;
         timeLeft = mission.time;
-        Game.I.Music.SetMood(0.6f, true);
+        Game.I.Music.Play(Song.Race, 0.6f, true);
     }
 
     public void DebugArrive() { rideLeft = 1; }

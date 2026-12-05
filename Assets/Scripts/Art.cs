@@ -52,6 +52,15 @@ public static class Cast
     public static readonly Face Sabotage = new Face { pants = new Color32(40, 50, 90, 255), id = "sabotage", name = "Sabotage", handmade = true, skin = new Color32(110, 70, 46, 255), hair = new Color32(30, 22, 18, 255), style = HairStyle.Spiky, mustache = true, shirt = new Color32(236, 228, 206, 255) };
     public static readonly Face Flash = new Face { pants = new Color32(190, 24, 34, 255), id = "flash", name = "Flash", handmade = true, skin = new Color32(236, 190, 156, 255), hair = new Color32(180, 20, 30, 255), style = HairStyle.Bald, shirt = new Color32(190, 24, 34, 255) };
     public static readonly Face Superman = new Face { pants = new Color32(30, 50, 120, 255), id = "superman", name = "Superman", handmade = true, skin = new Color32(236, 196, 166, 255), hair = new Color32(20, 20, 30, 255), style = HairStyle.Slick, shirt = new Color32(30, 50, 120, 255) };
+    // quinto mundo: Asilo Arkham
+    public static readonly Face Pinguim = new Face { pants = new Color32(24, 24, 30, 255), id = "pinguim", name = "Pinguim", handmade = true, skin = new Color32(224, 184, 156, 255), hair = new Color32(40, 34, 30, 255), style = HairStyle.Bald, shirt = new Color32(24, 24, 30, 255) };
+    public static readonly Face Ras = new Face { pants = new Color32(30, 60, 50, 255), id = "ras", name = "Ra's al Ghul", handmade = true, skin = new Color32(196, 150, 110, 255), hair = new Color32(70, 60, 56, 255), style = HairStyle.Swept, mustache = true, shirt = new Color32(30, 70, 56, 255) };
+    public static readonly Face Harley = new Face { pants = new Color32(200, 30, 50, 255), id = "harley", name = "Harley Quinn", handmade = true, skin = new Color32(246, 222, 206, 255), hair = new Color32(250, 236, 180, 255), style = HairStyle.Long, earrings = true, shirt = new Color32(240, 240, 240, 255) };
+    public static readonly Face DuasCaras = new Face { pants = new Color32(40, 40, 50, 255), id = "duascaras", name = "Duas-Caras", handmade = true, skin = new Color32(226, 180, 150, 255), hair = new Color32(70, 56, 46, 255), style = HairStyle.Slick, shirt = new Color32(60, 60, 70, 255) };
+    public static readonly Face Strange = new Face { pants = new Color32(60, 60, 66, 255), id = "strange", name = "Hugo Strange", handmade = true, skin = new Color32(220, 182, 150, 255), hair = new Color32(180, 180, 176, 255), style = HairStyle.Bald, glasses = true, mustache = true, shirt = new Color32(236, 236, 232, 255) };
+    public static readonly Face Jason = new Face { pants = new Color32(40, 40, 46, 255), id = "jason", name = "Jason Todd", handmade = true, skin = new Color32(222, 180, 146, 255), hair = new Color32(30, 26, 24, 255), style = HairStyle.Short, shirt = new Color32(50, 50, 58, 255) };
+    public static readonly Face Croc = new Face { pants = new Color32(70, 60, 44, 255), id = "croc", name = "Crocodilo", handmade = true, skin = new Color32(96, 120, 70, 255), hair = new Color32(70, 90, 50, 255), style = HairStyle.Bald, shirt = new Color32(96, 120, 70, 255) };
+    public static readonly Face Catwoman = new Face { pants = new Color32(20, 20, 26, 255), id = "catwoman", name = "Mulher-Gato", handmade = true, skin = new Color32(236, 200, 176, 255), hair = new Color32(30, 26, 30, 255), style = HairStyle.Short, shirt = new Color32(22, 22, 28, 255) };
     public static readonly Face Paulao = new Face { id = "paulao", name = "Paulao da Kombi", skin = new Color32(150, 96, 64, 255), hair = new Color32(24, 18, 16, 255), style = HairStyle.Bald, mustache = true, chain = true, doubleChin = true, shirt = Pal.Purple };
 }
 
@@ -508,27 +517,41 @@ public static class Art
     /// <summary>Mundo atual: muda o visual da mesa (0 bairro, 1 Copacabana, 2 Las Vegas).</summary>
     public static int World;
 
-    public static Color32 FeltColor => World == 1 ? new Color32(30, 90, 200, 255) : World >= 2 ? new Color32(70, 20, 110, 255) : Pal.Felt;
+    /// <summary>Mesas com neon (Las Vegas e Batcaverna).</summary>
+    public static bool Neon => World == 2 || World == 3;
+
+    public static Color32 FeltColor => World == 1 ? new Color32(30, 90, 200, 255) : Neon ? new Color32(70, 20, 110, 255) : World == 4 ? new Color32(62, 78, 40, 255) : World == 5 ? new Color32(110, 22, 28, 255) : Pal.Felt;
 
     public static void Table(PixelCanvas c, float L, float T, float R, float B, float pocketR)
     {
         int l = (int)L, tp = (int)T, r = (int)R, b = (int)B;
         Color32 rail = Pal.Wood, railDark = Pal.WoodDark, railLight = Pal.WoodLight, cushion = Pal.FeltDark, felt = Pal.Felt, feltLight = Pal.FeltLight;
         if (World == 1) { rail = new Color32(24, 24, 28, 255); railDark = new Color32(8, 8, 10, 255); railLight = new Color32(70, 70, 80, 255); cushion = new Color32(20, 60, 150, 255); felt = FeltColor; feltLight = new Color32(44, 110, 220, 255); }
-        if (World >= 2) { rail = new Color32(20, 16, 24, 255); railDark = Pal.Gold; railLight = new Color32(255, 60, 200, 255); cushion = new Color32(40, 10, 70, 255); felt = FeltColor; feltLight = new Color32(96, 34, 140, 255); }
+        if (Neon) { rail = new Color32(20, 16, 24, 255); railDark = Pal.Gold; railLight = new Color32(255, 60, 200, 255); cushion = new Color32(40, 10, 70, 255); felt = FeltColor; feltLight = new Color32(96, 34, 140, 255); }
+        if (World == 4) { rail = new Color32(74, 52, 36, 255); railDark = new Color32(30, 24, 20, 255); railLight = new Color32(140, 96, 52, 255); cushion = new Color32(40, 56, 28, 255); felt = FeltColor; feltLight = new Color32(80, 96, 50, 255); }
+        if (World == 5) { rail = new Color32(62, 64, 72, 255); railDark = new Color32(20, 20, 24, 255); railLight = new Color32(160, 160, 170, 255); cushion = new Color32(70, 12, 16, 255); felt = FeltColor; feltLight = new Color32(136, 34, 40, 255); }
         // sombra e borda
         c.Rect(l - 14, tp - 10, r - l + 28, b - tp + 26, new Color32(0, 0, 0, 90));
-        if (World >= 2) { c.Rect(l - 16, tp - 16, r - l + 32, b - tp + 32, new Color32(255, 40, 200, 50)); c.Rect(l - 14, tp - 14, r - l + 28, b - tp + 28, new Color32(60, 230, 255, 70)); }
+        if (Neon) { c.Rect(l - 16, tp - 16, r - l + 32, b - tp + 32, new Color32(255, 40, 200, 50)); c.Rect(l - 14, tp - 14, r - l + 28, b - tp + 28, new Color32(60, 230, 255, 70)); }
         c.Rect(l - 12, tp - 12, r - l + 24, b - tp + 24, rail);
         c.Frame(l - 12, tp - 12, r - l + 24, b - tp + 24, railDark);
-        c.Rect(l - 11, tp - 11, r - l + 22, World >= 2 ? 1 : 2, railLight);
-        if (World >= 2)
+        c.Rect(l - 11, tp - 11, r - l + 22, Neon ? 1 : 2, railLight);
+        if (Neon)
         {   // neon ciano e rosa na borda, com filete dourado
             c.Frame(l - 10, tp - 10, r - l + 20, b - tp + 20, new Color32(60, 230, 255, 255));
             c.Rect(l - 11, b + 10, r - l + 22, 1, railLight);
             c.Frame(l - 6, tp - 6, r - l + 12, b - tp + 12, Pal.Gold);
         }
         if (World == 1) c.Frame(l - 10, tp - 10, r - l + 20, b - tp + 20, new Color32(200, 200, 210, 255));
+        if (World == 5)
+        {   // aço com rebites e faixa de perigo amarela e preta
+            for (int k = l - 8; k < r + 8; k += 12) { c.Set(k, tp - 8, railLight); c.Set(k, b + 7, railLight); }
+            for (int k = l - 11; k < r + 11; k += 4) c.Rect(k, b + 10, 2, 1, (k / 4) % 2 == 0 ? Pal.Gold : Pal.Black);
+        }
+        if (World == 4)
+        {   // ferrugem pingando gosma verde
+            for (int k = l - 10; k < r + 10; k += 17) c.Rect(k, b + 10, 1, 2 + (k % 5), new Color32(120, 170, 60, 255));
+        }
         // tabelas (borracha)
         c.Rect(l - 4, tp - 4, r - l + 8, b - tp + 8, cushion);
         // feltro com textura sutil
@@ -538,7 +561,7 @@ public static class Art
                 uint h = Hash(x * 977 + y * 131);
                 c.Set(x, y, h % 11 == 0 ? feltLight : felt);
             }
-        if (World >= 2) { c.Circle((l + r) / 2, (tp + b) / 2, 14, new Color32(255, 255, 255, 18)); c.Ring((l + r) / 2, (tp + b) / 2, 14, new Color32(250, 196, 40, 60)); }
+        if (Neon) { c.Circle((l + r) / 2, (tp + b) / 2, 14, new Color32(255, 255, 255, 18)); c.Ring((l + r) / 2, (tp + b) / 2, 14, new Color32(250, 196, 40, 60)); }
         // marcações
         for (int k = 1; k < 8; k++)
         {
@@ -573,7 +596,7 @@ public static class Art
 
     public static void Pocket(PixelCanvas c, float x, float y, float r)
     {
-        c.Circle(x, y, r + 1, World >= 2 ? Pal.Gold : World == 1 ? new Color32(190, 190, 200, 255) : Pal.WoodDark);
+        c.Circle(x, y, r + 1, Neon ? Pal.Gold : World == 5 ? new Color32(160, 160, 170, 255) : World == 4 ? new Color32(74, 52, 36, 255) : World == 1 ? new Color32(190, 190, 200, 255) : Pal.WoodDark);
         c.Circle(x, y, r, Pal.Black);
     }
 
