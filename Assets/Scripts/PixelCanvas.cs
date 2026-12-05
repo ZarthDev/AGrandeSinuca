@@ -51,6 +51,24 @@ public class PixelCanvas
         System.Array.Copy(buf, 0, buf, n * W, (H - n) * W);
     }
 
+    Color32[] zoomTmp;
+
+    /// <summary>Amplia a imagem atual em torno de center (coordenadas da tela), vizinho mais próximo.</summary>
+    public void Zoom(Vector2 center, float z)
+    {
+        if (zoomTmp == null) zoomTmp = new Color32[buf.Length];
+        System.Array.Copy(buf, zoomTmp, buf.Length);
+        for (int y = 0; y < H; y++)
+        {
+            int sy = Mathf.Clamp((int)(center.y + (y - H / 2f) / z), 0, H - 1);
+            for (int x = 0; x < W; x++)
+            {
+                int sx = Mathf.Clamp((int)(center.x + (x - W / 2f) / z), 0, W - 1);
+                buf[(H - 1 - y) * W + x] = zoomTmp[(H - 1 - sy) * W + sx];
+            }
+        }
+    }
+
     public void Clear(Color32 c) { for (int i = 0; i < buf.Length; i++) buf[i] = c; }
 
     public void Rect(int x, int y, int w, int h, Color32 c)

@@ -6,6 +6,7 @@ public enum HairStyle { Slick, Bald, Bun, Curly, Cap, Short }
 public class Face
 {
     public string name;
+    public string id; // nome do arquivo da foto em StreamingAssets/Retratos
     public Color32 skin = Pal.Skin, hair = Pal.Black, shirt = Pal.Blue, accent = Pal.Gold;
     public HairStyle style = HairStyle.Short;
     public bool mustache, glasses, bigLips, chain, doubleChin, earrings, blush, apron;
@@ -13,13 +14,25 @@ public class Face
 
 public static class Cast
 {
-    public static readonly Face Acostinho = new Face { name = "Acostinho", hair = new Color32(30, 22, 18, 255), style = HairStyle.Slick, mustache = true, chain = true, shirt = new Color32(226, 96, 60, 255) };
-    public static readonly Face Bebela = new Face { name = "Bebela", hair = new Color32(246, 210, 90, 255), style = HairStyle.Curly, earrings = true, blush = true, bigLips = false, shirt = Pal.Pink };
-    public static readonly Face Nene = new Face { name = "Dona Nene", hair = new Color32(200, 196, 204, 255), style = HairStyle.Bun, glasses = true, blush = true, shirt = new Color32(120, 170, 220, 255) };
-    public static readonly Face Beicola = new Face { name = "Beicola", skin = new Color32(222, 160, 120, 255), hair = new Color32(90, 70, 60, 255), style = HairStyle.Bald, bigLips = true, doubleChin = true, apron = true, shirt = Pal.White };
-    public static readonly Face Tucao = new Face { name = "Tucao", skin = new Color32(200, 140, 100, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = Pal.Red, shirt = new Color32(60, 160, 90, 255) };
-    public static readonly Face Lineuzinho = new Face { name = "Lineuzinho", hair = new Color32(70, 60, 56, 255), style = HairStyle.Short, glasses = true, mustache = true, shirt = new Color32(210, 210, 220, 255), accent = Pal.Navy };
-    public static readonly Face Paulao = new Face { name = "Paulao da Kombi", skin = new Color32(150, 96, 64, 255), hair = new Color32(24, 18, 16, 255), style = HairStyle.Bald, mustache = true, chain = true, doubleChin = true, shirt = Pal.Purple };
+    public static readonly Face Acostinho = new Face { id = "acostinho", name = "Acostinho", hair = new Color32(30, 22, 18, 255), style = HairStyle.Slick, mustache = true, chain = true, shirt = new Color32(226, 96, 60, 255) };
+    public static readonly Face Bebela = new Face { id = "bebela", name = "Bebela", hair = new Color32(246, 210, 90, 255), style = HairStyle.Curly, earrings = true, blush = true, bigLips = false, shirt = Pal.Pink };
+    public static readonly Face Nene = new Face { id = "nene", name = "Dona Nene", hair = new Color32(200, 196, 204, 255), style = HairStyle.Bun, glasses = true, blush = true, shirt = new Color32(120, 170, 220, 255) };
+    public static readonly Face Beicola = new Face { id = "beicola", name = "Beicola", skin = new Color32(222, 160, 120, 255), hair = new Color32(90, 70, 60, 255), style = HairStyle.Bald, bigLips = true, doubleChin = true, apron = true, shirt = Pal.White };
+    public static readonly Face Tucao = new Face { id = "tucao", name = "Tucao", skin = new Color32(200, 140, 100, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = Pal.Red, shirt = new Color32(60, 160, 90, 255) };
+    public static readonly Face Lineuzinho = new Face { id = "lineuzinho", name = "Lineuzinho", hair = new Color32(70, 60, 56, 255), style = HairStyle.Short, glasses = true, mustache = true, shirt = new Color32(210, 210, 220, 255), accent = Pal.Navy };
+    public static readonly Face Caco = new Face { id = "caco", name = "Caco Antibes", hair = new Color32(176, 136, 80, 255), style = HairStyle.Short, shirt = new Color32(50, 80, 56, 255), accent = Pal.Red, chain = false };
+    public static readonly Face Raimundo = new Face { id = "raimundo", name = "Professor Raimundo", hair = new Color32(220, 220, 214, 255), style = HairStyle.Curly, mustache = true, shirt = Pal.White };
+    // vizinhança original do jogo (sem foto: retrato desenhado)
+    public static readonly Face Marta = new Face { id = "marta", name = "Dona Marta", skin = new Color32(214, 160, 126, 255), hair = new Color32(150, 60, 50, 255), style = HairStyle.Bun, earrings = true, glasses = true, shirt = new Color32(190, 90, 150, 255) };
+    public static readonly Face Picole = new Face { id = "picole", name = "Ze do Picole", skin = new Color32(170, 112, 76, 255), hair = new Color32(30, 24, 20, 255), style = HairStyle.Cap, accent = Pal.White, mustache = true, apron = true, shirt = new Color32(240, 240, 240, 255) };
+    public static readonly Face Padre = new Face { id = "padre", name = "Padre Severino", hair = new Color32(160, 156, 150, 255), style = HairStyle.Bald, glasses = true, shirt = new Color32(24, 24, 30, 255) };
+    public static readonly Face Pedrinho = new Face { id = "pedrinho", name = "Pedrinho", skin = new Color32(140, 90, 60, 255), hair = new Color32(20, 16, 14, 255), style = HairStyle.Short, shirt = new Color32(250, 210, 40, 255) };
+    public static readonly Face Carteiro = new Face { id = "carteiro", name = "Carteiro Cicero", skin = new Color32(190, 130, 90, 255), hair = new Color32(40, 30, 24, 255), style = HairStyle.Cap, accent = new Color32(40, 80, 160, 255), mustache = true, shirt = new Color32(250, 214, 60, 255) };
+    // participações especiais das missões secundárias
+    public static readonly Face Madruga = new Face { id = "madruga", name = "Seu Madruga", skin = new Color32(214, 160, 120, 255), hair = new Color32(110, 140, 190, 255), style = HairStyle.Cap, accent = new Color32(110, 140, 190, 255), mustache = true, shirt = new Color32(30, 34, 50, 255) };
+    public static readonly Face Mordecai = new Face { id = "mordecai", name = "Mordecai", skin = new Color32(120, 160, 230, 255), hair = new Color32(60, 90, 190, 255), style = HairStyle.Short, shirt = new Color32(200, 220, 250, 255) };
+    public static readonly Face Rigby = new Face { id = "rigby", name = "Rigby", skin = new Color32(150, 110, 76, 255), hair = new Color32(90, 64, 44, 255), style = HairStyle.Short, glasses = true, shirt = new Color32(130, 96, 66, 255) };
+    public static readonly Face Paulao = new Face { id = "paulao", name = "Paulao da Kombi", skin = new Color32(150, 96, 64, 255), hair = new Color32(24, 18, 16, 255), style = HairStyle.Bald, mustache = true, chain = true, doubleChin = true, shirt = Pal.Purple };
 }
 
 public static class Art
@@ -30,6 +43,8 @@ public static class Art
     /// <summary>Retrato 16x20 na escala s. talk alterna a boca, blink fecha os olhos.</summary>
     public static void Portrait(PixelCanvas c, Face f, int x, int y, int s, bool talk = false, bool blink = false, bool flip = false)
     {
+        if (Photos.Has(f.id)) { Photos.Draw(c, f.id, x, y, s, talk, flip); return; }
+
         var shade = Color32.Lerp(f.skin, Pal.Black, 0.25f);
         var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.3f);
 
@@ -310,37 +325,74 @@ public static class Art
         }
     }
 
-    /// <summary>Sala da casa da família, com ou sem festa.</summary>
+    /// <summary>Sala da família: cortinas floridas, sofá com manta de crochê, mesinha de mármore, relógio de parede.</summary>
     public static void House(PixelCanvas c, float t, bool party)
     {
-        c.Rect(0, 0, 320, 180, new Color32(236, 214, 160, 255));
-        for (int x = 0; x < 320; x += 10) c.Rect(x, 0, 4, 130, new Color32(226, 198, 140, 255));
-        c.Rect(0, 130, 320, 50, new Color32(150, 100, 60, 255));
-        for (int x = 0; x < 320; x += 20) c.Rect(x, 130, 1, 50, new Color32(120, 78, 48, 255));
-        // janela
-        c.Rect(200, 24, 70, 54, Pal.WoodDark); c.Rect(204, 28, 62, 46, new Color32(120, 180, 230, 255));
-        c.Rect(234, 28, 2, 46, Pal.WoodDark); c.Circle(250, 50, 6, Pal.Yellow);
-        // quadro
-        c.Rect(40, 30, 40, 30, Pal.Gold); c.Rect(43, 33, 34, 24, new Color32(90, 140, 90, 255)); c.Circle(60, 45, 7, Pal.Skin);
-        // sofá
-        c.Rect(20, 104, 130, 30, Pal.DarkRed); c.Rect(14, 96, 12, 38, Pal.Maroon); c.Rect(144, 96, 12, 38, Pal.Maroon); c.Rect(20, 92, 130, 14, Pal.Maroon);
-        // TV de tubo
-        c.Rect(240, 96, 44, 36, Pal.DarkGray); c.Rect(244, 100, 36, 26, ((int)(t * 8) % 2 == 0) ? Pal.Teal : Pal.Cyan);
-        c.Rect(246, 132, 4, 8, Pal.Black); c.Rect(274, 132, 4, 8, Pal.Black);
+        var wall = new Color32(236, 222, 190, 255);
+        c.Rect(0, 0, 320, 180, wall);
+        c.Rect(0, 118, 320, 62, new Color32(150, 104, 66, 255));
+        // tapete estampado
+        c.Rect(40, 140, 240, 40, new Color32(214, 186, 140, 255));
+        for (int y = 142; y < 180; y += 6) for (int x = 44 + (y / 6 % 2) * 6; x < 276; x += 12) { c.Set(x, y, Pal.DarkRed); c.Set(x + 1, y, Pal.Orange); }
+        c.Frame(40, 140, 240, 40, Pal.DarkRed);
+        // janelão com o táxi lá fora
+        c.Rect(150, 10, 150, 86, new Color32(220, 220, 214, 255));
+        c.Rect(154, 14, 142, 78, new Color32(176, 196, 210, 255));
+        c.Rect(154, 50, 142, 8, Pal.Yellow); c.Rect(154, 58, 142, 4, Pal.Black);
+        int taxiX = 210 + (int)(Mathf.Sin(t * 0.3f) * 4);
+        c.Rect(taxiX, 40, 70, 22, Pal.White); c.Rect(taxiX + 10, 32, 44, 10, Pal.White); c.Rect(taxiX + 14, 34, 16, 7, Pal.Cyan);
+        for (int k = 0; k < 4; k++) c.Rect(154 + k * 36, 14, 2, 78, new Color32(220, 220, 214, 255));
+        // cortinas floridas
+        for (int side = 0; side < 2; side++)
+        {
+            int cx = side == 0 ? 128 : 290;
+            c.Rect(cx, 4, 26, 108, new Color32(232, 210, 170, 255));
+            for (int y = 8; y < 110; y += 7) for (int x = cx + 2 + (y / 7 % 2) * 4; x < cx + 24; x += 8)
+            {
+                c.Set(x, y, Pal.Red); c.Set(x + 1, y, Pal.DarkRed); c.Set(x, y + 1, Pal.Orange); c.Set(x + 2, y + 2, new Color32(80, 120, 60, 255));
+            }
+            for (int k = 0; k < 4; k++) c.Rect(cx + 4 + k * 6, 4, 1, 108, new Color32(210, 186, 146, 255));
+        }
+        c.Rect(124, 2, 196, 3, Pal.WoodDark);
+        // relógio de parede e abajur
+        c.Rect(60, 14, 18, 30, Pal.WoodDark); c.Circle(69, 24, 6, Pal.Cream); c.Set(69, 21, Pal.Black); c.Set(69, 22, Pal.Black); c.Set(70, 24, Pal.Black);
+        c.Rect(68, 34, 2, 6 + (int)(Mathf.Sin(t * 3) * 2), Pal.Gold);
+        c.Rect(98, 72, 4, 30, Pal.WoodDark); c.Rect(90, 58, 20, 14, Pal.Cream); c.Rect(92, 60, 16, 2, Pal.White);
+        c.Rect(84, 100, 34, 6, Pal.WoodDark); c.Rect(88, 92, 6, 8, new Color32(60, 30, 30, 255));
+        // biombo
+        c.Rect(4, 24, 40, 96, Pal.WoodDark);
+        for (int y = 28; y < 116; y += 4) for (int x = 6 + (y / 4 % 2) * 2; x < 42; x += 4) c.Set(x, y, Pal.Wood);
+        // sofá bege com manta de crochê
+        c.Rect(122, 84, 190, 20, new Color32(206, 186, 140, 255));
+        c.Rect(116, 100, 202, 22, new Color32(214, 196, 150, 255));
+        for (int x = 118; x < 316; x += 6) c.Rect(x, 112, 3, 10, new Color32(176, 120, 90, 255));
+        Color32[] croche = { Pal.Red, Pal.Yellow, new Color32(40, 120, 60, 255), Pal.Orange };
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 12; i++)
+        {
+            int x = 160 + i * 8, y = 80 + j * 7;
+            c.Rect(x, y, 8, 7, Pal.Black); c.Rect(x + 1, y + 1, 6, 5, croche[(i + j) % 4]); c.Rect(x + 3, y + 3, 2, 1, Pal.Yellow);
+        }
+        for (int k = 0; k < 5; k++) { int px = 126 + k * 38; c.Rect(px, 92, 22, 14, k % 2 == 0 ? Pal.DarkRed : Pal.Red); c.Set(px + 8, 97, Pal.Gold); c.Set(px + 14, 101, Pal.Gold); }
+        // mesinha de mármore
+        c.Rect(100, 126, 130, 8, new Color32(230, 226, 220, 255)); c.Rect(100, 133, 130, 2, new Color32(170, 166, 160, 255));
+        c.Rect(106, 135, 4, 22, Pal.WoodDark); c.Rect(220, 135, 4, 22, Pal.WoodDark);
+        c.Rect(140, 120, 40, 7, Pal.Wood); c.Frame(140, 120, 40, 7, Pal.WoodDark); // caixa de dominó
+        c.Rect(196, 122, 16, 5, new Color32(220, 90, 90, 255)); // fruteira
+        // TV de costas em primeiro plano
+        c.Rect(0, 112, 66, 58, new Color32(36, 36, 40, 255)); c.Rect(4, 116, 4, 4, Pal.DarkGray);
+        if (((int)(t * 8)) % 2 == 0) c.Set(60, 118, Pal.Lime);
         if (party)
         {
             Color32[] fl = { Pal.Red, Pal.Yellow, Pal.Blue, Pal.Green, Pal.Pink };
             for (int i = 0; i < 32; i++)
             {
-                int x = i * 10, y = 8 + (int)(Mathf.Sin(i * 0.6f) * 3);
+                int x = i * 10, y = 6 + (int)(Mathf.Sin(i * 0.6f) * 3);
                 var col = fl[i % fl.Length];
                 c.Rect(x + 2, y, 7, 2, col); c.Rect(x + 3, y + 2, 5, 2, col); c.Rect(x + 4, y + 4, 3, 2, col); c.Set(x + 5, y + 6, col);
             }
-            // mesa com bolo e travessa de pastel
-            c.Rect(110, 120, 110, 6, Pal.White); c.Rect(116, 126, 4, 20, Pal.WoodDark); c.Rect(210, 126, 4, 20, Pal.WoodDark);
-            c.Rect(124, 104, 30, 16, Pal.Pink); c.Rect(124, 104, 30, 3, Pal.White);
-            for (int k = 0; k < 5; k++) { c.Rect(128 + k * 6, 98, 1, 6, Pal.Cyan); if (((int)(t * 10) + k) % 2 == 0) c.Set(128 + k * 6, 97, Pal.Orange); }
-            for (int k = 0; k < 9; k++) Pastel(c, 166 + (k % 3) * 14, 104 + (k / 3) * 5, 1);
+            c.Rect(112, 108, 30, 16, Pal.Pink); c.Rect(112, 108, 30, 3, Pal.White);
+            for (int k = 0; k < 5; k++) { c.Rect(116 + k * 6, 102, 1, 6, Pal.Cyan); if (((int)(t * 10) + k) % 2 == 0) c.Set(116 + k * 6, 101, Pal.Orange); }
+            for (int k = 0; k < 9; k++) Pastel(c, 152 + (k % 3) * 14, 110 + (k / 3) * 5, 1);
         }
     }
 
@@ -364,6 +416,31 @@ public static class Art
         c.Text("FIADO SO AMANHA", 204, 78, Pal.Red);
         // fumacinha
         for (int k = 0; k < 4; k++) { float ph = t * 1.4f + k * 0.7f; int sy = 74 - (int)(Mathf.Repeat(ph, 1f) * 30); c.Set(60 + k * 25 + (int)(Mathf.Sin(ph * 6) * 2), sy, Pal.White); }
+    }
+
+    /// <summary>Oficina do Paulão: parede de ferramentas, Kombi no elevador, pneus.</summary>
+    public static void Oficina(PixelCanvas c, float t)
+    {
+        c.Rect(0, 0, 320, 180, new Color32(120, 126, 140, 255));
+        for (int x = 0; x < 320; x += 16) c.Rect(x, 0, 1, 120, new Color32(100, 106, 120, 255));
+        c.Rect(0, 120, 320, 60, new Color32(70, 70, 76, 255));
+        c.Rect(60, 140, 40, 6, new Color32(40, 40, 44, 180)); c.Rect(200, 150, 50, 5, new Color32(40, 40, 44, 180)); // manchas de óleo
+        c.Rect(0, 0, 320, 18, Pal.Navy);
+        c.TextCenter("OFICINA DO PAULAO - KOMBI E AFINS", 160, 6, Pal.Orange, 1);
+        // painel de ferramentas
+        c.Rect(20, 28, 90, 50, new Color32(200, 170, 120, 255));
+        for (int k = 0; k < 6; k++) { c.Rect(26 + k * 14, 34, 3, 18, Pal.Gray); c.Rect(24 + k * 14, 34, 7, 4, Pal.DarkGray); }
+        for (int k = 0; k < 4; k++) c.Rect(28 + k * 20, 60, 12, 4, Pal.Red);
+        // Kombi de lado
+        int kx = 150, ky = 60 + (int)(Mathf.Sin(t * 2) * 1);
+        c.Rect(kx, ky, 120, 28, Pal.White); c.Rect(kx, ky + 28, 120, 26, new Color32(70, 120, 200, 255));
+        c.Rect(kx + 6, ky + 6, 20, 16, Pal.Cyan); c.Rect(kx + 32, ky + 6, 26, 16, Pal.Cyan); c.Rect(kx + 64, ky + 6, 26, 16, Pal.Cyan);
+        c.Text("VW", kx + 106, ky + 36, Pal.White);
+        c.Circle(kx + 22, ky + 56, 9, Pal.Black); c.Circle(kx + 98, ky + 56, 9, Pal.Black);
+        c.Circle(kx + 22, ky + 56, 4, Pal.Gray); c.Circle(kx + 98, ky + 56, 4, Pal.Gray);
+        c.Rect(kx - 10, ky + 66, 140, 4, Pal.Yellow); // elevador
+        for (int k = 0; k < 3; k++) { c.Circle(290, 150 - k * 8, 10, Pal.Black); c.Circle(290, 150 - k * 8, 4, Pal.DarkGray); }
+        if ((int)(t * 3) % 2 == 0) c.Set(kx + 120, ky + 40, Pal.Orange); // pisca-alerta
     }
 
     public static void Pastel(PixelCanvas c, int x, int y, int s)

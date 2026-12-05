@@ -10,6 +10,38 @@ Paródia de fã, sem fins comerciais.
 
 Testado no Unity 6000.6.12f1 (macOS, Apple Silicon).
 
+## Bairro e conversas
+
+O bairro vai da casa da família até a igreja. No caminho ficam a pastelaria, o bar, a loja de tacos, a oficina, a banca, a escola e o ponto de ônibus. Do outro lado da rua fica a praça, com chafariz, coreto, picolé e campinho.
+
+Fale com os vizinhos com E e escolha a resposta com 1 a 3, as setas ou o mouse. Algumas respostas dão poderes ou mexem na caixinha:
+
+| Quem | O que dá |
+|---|---|
+| Bebela | poder |
+| Padre Severino | poder |
+| Tucão | poder, se você emprestar 20 |
+| Pedrinho | R$ 5 |
+| Zé do Picolé | cobra 2 |
+
+No táxi, cada corrida paga vai direto para a caixinha. Q encerra o turno sem perder nada.
+
+## Interiores, treino e missões
+
+A casa, a pastelaria, a oficina e o bar têm o interior andável. Os moradores ficam em suas tarefas: a Dona Nenê faz tricô, o Beiçola frita pastel e o Tucão ensaia no palco. Fale com eles com E.
+
+**Modo treino** fica no menu principal. Escolha qualquer adversário para uma partida sem valer dinheiro, com 3 poderes aleatórios.
+
+Segure **TAB** no bairro para ver as missões secundárias:
+
+| Missão | Onde começa | Recompensa |
+|---|---|---|
+| Ganhar do Mordecai e Rigby na sinuca | fundo do bar | R$ 60 |
+| Levar o Seu Madruga até Acapulco (corrida de táxi, no máximo 5 batidas) | ponto de ônibus | R$ 70 |
+| Ganhar do Tucão na guitarra | palco do bar | R$ 30 por música e o poder Buzinaço ao vencer as três |
+
+O duelo de guitarra usa as teclas D F J K ou as setas, em 3 músicas originais.
+
 ## Build e autoteste
 ```bash
 Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildMac
@@ -42,7 +74,17 @@ Nada de assets externos: sprites, cenários, fonte bitmap, trilha de samba e efe
 - Encaçapou bola do seu grupo: continua jogando. Errou: passa a vez.
 - Falta (branca na caçapa, não acertar nada, tocar primeiro na bola errada, tempo esgotado): o adversário joga com bola na mão.
 - Vence quem limpar o próprio grupo e depois encaçapar a 8. A 8 antes da hora ou com falta: perde.
-- Fases: Tucão (CPU erra bastante, 30 s), Lineuzinho (22 s), Paulão da Kombi (CPU quase não erra, 16 s).
+- Fases: Tucão, Lineuzinho, Caco Antibes, Professor Raimundo e Paulão da Kombi (cada uma com CPU mais certeira e menos tempo).
+- Os personagens comentam cada tacada. Na tacada da bola 8, câmera lenta com zoom.
+
+## Bairro, táxi e tacos
+- Entre as partidas você anda pelo bairro: casa, pastelaria, bar (próxima partida), loja de tacos e oficina. Alguns personagens dão poderes.
+- O táxi estacionado abre um turno de corridas: W/S troca de faixa, A/D freia e acelera; passe devagar na faixa de cima perto de quem acena. O que ganhar vai para a caixinha.
+- Com a caixinha você compra tacos na loja: mira longa, força mais precisa, efeito em dobro ou tacada mais forte.
+- Esc pausa; o progresso é salvo ao chegar no bairro.
+
+## Retratos por foto
+Coloque fotos em `Assets/StreamingAssets/Retratos/<id>.png` (acostinho, bebela, nene, beicola, tucao, lineuzinho, caco, raimundo, paulao). O jogo pixeliza e anima a boca; a altura da boca de cada foto fica em `boca.txt`. As fotos ficam fora do git.
 
 ## Poderes (passe a branca por cima do ícone)
 | Poder | Efeito |

@@ -7,3 +7,9 @@ Logs/
 UserSettings/
 *.csproj
 *.sln
+
+# fotos de pessoas reais: ficam só na máquina
+Assets/StreamingAssets/Retratos/*.png
+Assets/StreamingAssets/Retratos/*.jpg
+Assets/StreamingAssets/Retratos/*.jpeg
+Assets/StreamingAssets/Retratos/*.meta

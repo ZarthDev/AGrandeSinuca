@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Black }
+public enum Bg { Street, StreetNight, House, Party, Pastelaria, Bar, Oficina, Black }
 
 /// <summary>Uma fala: cenário, quem está à esquerda e à direita, e quem fala.</summary>
 public class Beat
@@ -11,10 +11,28 @@ public class Beat
     public Face speaker; // null = narrador
     public string text;
     public bool taxi;
+    public List<Choice> choices; // opções de resposta mostradas ao fim desta fala
+
+    public Beat Ask(params Choice[] options) { choices = new List<Choice>(options); return this; }
 
     public Beat(Bg bg, Face left, Face right, Face speaker, string text, bool taxi = false)
     {
         this.bg = bg; this.left = left; this.right = right; this.speaker = speaker; this.text = text; this.taxi = taxi;
+    }
+}
+
+/// <summary>Uma resposta que o jogador pode escolher: efeito opcional e as falas que vêm depois.</summary>
+public class Choice
+{
+    public string text;
+    public System.Action effect;
+    public List<Beat> reply;
+
+    public Choice(string text, params Beat[] reply) : this(text, null, reply) { }
+
+    public Choice(string text, System.Action effect, params Beat[] reply)
+    {
+        this.text = text; this.effect = effect; this.reply = new List<Beat>(reply);
     }
 }
 
@@ -28,6 +46,10 @@ public class Cutscene : IScreen
     int index;
     float t, typed;
     bool done;
+    int choiceSel;
+
+    bool Choosing => Cur.choices != null && typed >= PixelCanvas.Clean(Cur.text).Length;
+    static int ChoiceY(int i, int n) => 112 - (n - i) * 12;
 
     public Cutscene(List<Beat> beats, System.Action onDone)
     {
@@ -47,19 +69,65 @@ public class Cutscene : IScreen
         if ((int)typed != before && (int)typed < len && (int)typed % 2 == 0) Game.I.Sfx.Play(Game.I.Sfx.type, 0.4f);
 
         if (Input.GetKeyDown(KeyCode.Escape)) { Finish(); return; }
-        if (Game.I.Clicked || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
-        {
-            if (typed < len) typed = len;
-            else if (index + 1 < beats.Count) { index++; typed = 0; Game.I.Sfx.Play(Game.I.Sfx.blip); }
-            else Finish();
-        }
+        if (Choosing) { UpdateChoice(); return; }
+        if (Game.I.Clicked || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)) Advance();
     }
+
+    void UpdateChoice()
+    {
+        var ch = Cur.choices;
+        int prev = choiceSel;
+        if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) choiceSel = (choiceSel + 1) % ch.Count;
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) choiceSel = (choiceSel + ch.Count - 1) % ch.Count;
+        bool click = false;
+        for (int i = 0; i < ch.Count; i++)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { choiceSel = i; Pick(); return; }
+            if (Mathf.Abs(Game.I.Mouse.y - (ChoiceY(i, ch.Count) + 4)) < 6 && Game.I.Mouse.x > 40)
+            {
+                if (Game.I.MouseMoved) choiceSel = i;
+                if (Game.I.Clicked && choiceSel == i) click = true;
+            }
+        }
+        if (prev != choiceSel) Game.I.Sfx.Play(Game.I.Sfx.blip);
+        if (click || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)) Pick();
+    }
+
+    /// <summary>Aplica a resposta escolhida e insere as falas seguintes logo depois desta.</summary>
+    void Pick()
+    {
+        var choice = Cur.choices[choiceSel];
+        Cur.choices = null;
+        choice.effect?.Invoke();
+        beats.InsertRange(index + 1, choice.reply);
+        choiceSel = 0;
+        Game.I.Sfx.Play(Game.I.Sfx.power);
+        Advance();
+    }
+
+    /// <summary>Completa o texto da fala ou passa para a próxima.</summary>
+    public void Advance()
+    {
+        if (Choosing) { Pick(); return; }
+        int len = PixelCanvas.Clean(Cur.text).Length;
+        if (typed < len) typed = len;
+        else if (index + 1 < beats.Count) { index++; typed = 0; Game.I.Sfx.Play(Game.I.Sfx.blip); }
+        else Finish();
+    }
+
+    /// <summary>
+    /// Tela a abrir quando a conversa atual terminar, no lugar do retorno normal.
+    /// Uma escolha pode marcar isso para começar uma missão (partida, corrida, duelo).
+    /// </summary>
+    public static System.Action After;
 
     void Finish()
     {
         if (done) return;
         done = true;
-        onDone();
+        var after = After;
+        After = null;
+        if (after != null) after(); else onDone();
     }
 
     public void Draw(PixelCanvas c)
@@ -72,6 +140,7 @@ public class Cutscene : IScreen
             case Bg.House: Art.House(c, t, false); break;
             case Bg.Party: Art.House(c, t, true); break;
             case Bg.Pastelaria: Art.Pastelaria(c, t); break;
+            case Bg.Oficina: Art.Oficina(c, t); break;
             case Bg.Bar: Art.BarRoom(c, t); Art.Crowd(c, t, 150); break;
             default: c.Clear(Pal.Black); break;
         }
@@ -100,6 +169,23 @@ public class Cutscene : IScreen
         }
         if ((int)typed >= clean.Length && (int)(t * 3) % 2 == 0) c.Text(">", 300, 166, Pal.Yellow);
         c.Text("ESC PULA", 268, 4, Pal.A(Pal.White, 140));
+
+        if (Choosing)
+        {
+            var ch = b.choices;
+            int w = 0;
+            foreach (var o in ch) w = Mathf.Max(w, PixelCanvas.TextWidth(PixelCanvas.Clean(o.text)));
+            w += 26;
+            int x = 160 - w / 2;
+            c.Box(x, ChoiceY(0, ch.Count) - 4, w, ch.Count * 12 + 6, Pal.A(Pal.Black, 230), Pal.Cyan);
+            for (int i = 0; i < ch.Count; i++)
+            {
+                bool on = i == choiceSel;
+                int y = ChoiceY(i, ch.Count);
+                c.Text((i + 1) + ". " + ch[i].text, x + 8, y, on ? Pal.Yellow : Pal.White);
+                if (on && (int)(t * 4) % 2 == 0) c.Text(">", x + 3, y, Pal.Yellow);
+            }
+        }
     }
 
     static void DrawActor(PixelCanvas c, Face f, int x, bool speaking, bool talking, bool blink, bool flip)
@@ -134,7 +220,7 @@ public static class Story
             case 0:
                 return new List<Beat>
                 {
-                    new Beat(Bg.Bar, A, Cast.Tucao, null, "Oitavas de final. O bar esta lotado e o ventilador de teto ja desistiu."),
+                    new Beat(Bg.Bar, A, Cast.Tucao, null, "Primeira rodada. O bar esta lotado e o ventilador de teto ja desistiu."),
                     new Beat(Bg.Bar, A, Cast.Tucao, Cast.Tucao, "Ih, o cunhado! Vai perder ate a bandeirada, Acostinho. Eu treinei a semana toda... no sofa."),
                     new Beat(Bg.Bar, A, Cast.Tucao, A, "Tucao, taxista nao perde. So faz o caminho mais longo ate a vitoria."),
                 };
@@ -144,6 +230,22 @@ public static class Story
                     new Beat(Bg.Bar, A, Cast.Lineuzinho, Cast.Lineuzinho, "Acostinho, essa mesa esta 3 milimetros fora do nivel. Isso fere quatro normas da fiscalizacao."),
                     new Beat(Bg.Bar, A, Cast.Lineuzinho, A, "Fiscal, a unica coisa vencida nesse bar hoje vai ser voce."),
                     new Beat(Bg.Bar, A, Cast.Lineuzinho, Cast.Lineuzinho, "Bola 8, menos tempo por tacada. E eu nao erro: calculo o angulo com regua."),
+                };
+            case 2:
+                return new List<Beat>
+                {
+                    new Beat(Bg.Bar, A, Cast.Caco, null, "Quartas de final. Um homem de terno entra no bar segurando o nariz."),
+                    new Beat(Bg.Bar, A, Cast.Caco, Cast.Caco, "Sinuca de suburbio, mesa de feltro gasto, taco de cabo de vassoura... Que programa mais popular!"),
+                    new Beat(Bg.Bar, A, Cast.Caco, Cast.Caco, "Eu so vim porque o meu Rolex quebrou e o motorista sumiu. Voce dirige, por acaso?"),
+                    new Beat(Bg.Bar, A, Cast.Caco, A, "Dirijo, Caco. E hoje eu vou te levar pra casa: derrotado, com bandeira dois."),
+                };
+            case 3:
+                return new List<Beat>
+                {
+                    new Beat(Bg.Bar, A, Cast.Raimundo, null, "Semifinal. Alguem colocou um quadro-negro do lado da mesa."),
+                    new Beat(Bg.Bar, A, Cast.Raimundo, Cast.Raimundo, "Aluno Acostinho! Pergunta valendo ponto: quantos graus tem o angulo da tabela?"),
+                    new Beat(Bg.Bar, A, Cast.Raimundo, A, "Professor, eu so sei o angulo da curva da Avenida Brasil. Serve?"),
+                    new Beat(Bg.Bar, A, Cast.Raimundo, Cast.Raimundo, "Zero! Vai ter que provar na mesa. Senta que hoje tem prova oral... e de sinuca."),
                 };
             default:
                 return new List<Beat>
@@ -158,11 +260,13 @@ public static class Story
 
     public static List<Beat> AfterStage(int i, int money)
     {
-        var faces = new[] { Cast.Tucao, Cast.Lineuzinho };
+        var faces = new[] { Cast.Tucao, Cast.Lineuzinho, Cast.Caco, Cast.Raimundo };
         var lines = new[]
         {
             "Perdi pro cunhado... vou ter que pedir dinheiro emprestado pra ele de novo.",
-            "Vou registrar uma reclamacao formal. Em tres vias."
+            "Vou registrar uma reclamacao formal. Em tres vias.",
+            "Perder para um taxista. Isso nao sai do bar, entendeu? Nem da novela.",
+            "Muito bem, aluno. Nota dez. Mas o diploma eu so entrego mes que vem."
         };
         return new List<Beat>
         {

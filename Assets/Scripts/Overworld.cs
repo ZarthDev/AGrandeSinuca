@@ -1,0 +1,1151 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Mini mundo aberto do bairro em visão 3/4, entre uma partida e outra.
+/// Todas as fachadas dão para a calçada de pedra portuguesa e a rua:
+/// casa da família, pastelaria do Beiçola, bar do campeonato, loja de tacos e oficina do Paulão.
+/// Do outro lado da rua: a praça com chafariz, coreto, carrinho de picolé e o campinho de pelada.
+/// Mais adiante: banca de jornal, escola estadual, igreja e ponto de ônibus.
+/// O táxi estacionado leva para o turno de corridas (caixinha para comprar tacos).
+/// </summary>
+public class Overworld : IScreen, IPausable
+{
+    const int WorldW = 1280, WorldH = 300;
+    const int SidewalkTop = 148, RoadTop = 178, RoadBottom = 214;
+    const float Speed = 64f;
+
+    class Place
+    {
+        public string prompt;
+        public Vector2 door;
+        public System.Action action;
+    }
+
+    class Npc
+    {
+        public Face face;
+        public Vector2 p, home;
+        public float range, dir = 1, pause;
+        public System.Func<List<Beat>> talk;
+    }
+
+    readonly int stage;
+    readonly List<RectInt> solids = new List<RectInt>();
+    readonly List<Place> places = new List<Place>();
+    readonly List<Npc> npcs = new List<Npc>();
+    readonly HashSet<string> gifts = new HashSet<string>();
+
+    Vector2 pos = new Vector2(150, 160);
+    int facing;
+    float t, walkT;
+    bool moving;
+    Vector2 cam;
+    string toast; float toastTime;
+
+    static Face A => Cast.Acostinho;
+
+    public void DebugMoveTo(float x, float y) { pos = new Vector2(x, y); cam.x = Mathf.Clamp(pos.x - 160, 0, WorldW - 320); cam.y = Mathf.Clamp(pos.y - 120, 0, WorldH - 180); }
+
+    public void DebugTalkNearest() { var n = NearNpc(); if (n != null) Talk(n.talk()); }
+
+    public Overworld(int stage)
+    {
+        this.stage = stage;
+        BuildWorld();
+    }
+
+    void BuildWorld()
+    {
+        solids.Add(new RectInt(0, 0, WorldW, SidewalkTop - 2)); // fachadas e muros
+        solids.Add(new RectInt(250, 184, 46, 22));              // táxi estacionado
+        solids.Add(new RectInt(690, 150, 50, 24));              // kombi na calçada da oficina
+        foreach (var tx in new[] { 60, 220, 410, 600 }) solids.Add(new RectInt(tx - 3, 228, 6, 6));
+        foreach (var px in Poles) solids.Add(new RectInt(px - 2, 150, 4, 4)); // postes
+        foreach (var tx in new[] { 760, 1060, 1210 }) solids.Add(new RectInt(tx - 3, 228, 6, 6));
+        solids.Add(new RectInt(314, 256, 32, 20));  // chafariz
+        solids.Add(new RectInt(560, 244, 80, 30));  // coreto
+        solids.Add(new RectInt(466, 248, 24, 8));   // carrinho de picolé
+        foreach (var bx in new[] { 270, 380, 690 }) solids.Add(new RectInt(bx, 250, 22, 4)); // bancos
+        solids.Add(new RectInt(1166, 150, 40, 4));  // ponto de ônibus
+
+        places.Add(new Place { door = new Vector2(150, SidewalkTop + 4), prompt = "E: ENTRAR EM CASA", action = () => Enter(CasaRoom()) });
+        places.Add(new Place { door = new Vector2(298, SidewalkTop + 4), prompt = "E: ENTRAR NA PASTELARIA", action = () => Enter(PastelariaRoom()) });
+        places.Add(new Place { door = new Vector2(434, SidewalkTop + 4), prompt = "E: ENTRAR NO BAR (FASE " + (stage + 1) + "/" + Game.Stages.Length + ")", action = () => Enter(BarRoom()) });
+        places.Add(new Place { door = new Vector2(548, SidewalkTop + 4), prompt = "E: LOJA DE TACOS", action = Loja });
+        places.Add(new Place { door = new Vector2(652, SidewalkTop + 4), prompt = "E: ENTRAR NA OFICINA", action = () => Enter(OficinaRoom()) });
+        places.Add(new Place { door = new Vector2(273, 180), prompt = "E: FAZER UM TURNO DE TAXI", action = Taxi });
+        places.Add(new Place { door = new Vector2(790, SidewalkTop + 4), prompt = "E: LER O JORNAL", action = Banca });
+        places.Add(new Place { door = new Vector2(925, SidewalkTop + 4), prompt = "E: ESCOLA ESTADUAL", action = Escola });
+        places.Add(new Place { door = new Vector2(1085, SidewalkTop + 4), prompt = "E: ENTRAR NA IGREJA", action = Igreja });
+        places.Add(new Place { door = new Vector2(1186, 160), prompt = "E: ESPERAR O ONIBUS", action = Onibus });
+
+        npcs.Add(new Npc { face = Cast.Madruga, p = new Vector2(1196, 170), home = new Vector2(1196, 170), talk = TalkMadruga });
+        npcs.Add(new Npc { face = Cast.Marta, p = new Vector2(28, 160), home = new Vector2(28, 160), talk = TalkMarta });
+        npcs.Add(new Npc { face = Cast.Picole, p = new Vector2(478, 262), home = new Vector2(478, 262), talk = TalkPicole });
+        npcs.Add(new Npc { face = Cast.Padre, p = new Vector2(1085, 166), home = new Vector2(1085, 166), range = 10, talk = TalkPadre });
+        npcs.Add(new Npc { face = Cast.Pedrinho, p = new Vector2(900, 268), home = new Vector2(900, 268), range = 40, talk = TalkPedrinho });
+        npcs.Add(new Npc { face = Cast.Carteiro, p = new Vector2(700, 168), home = new Vector2(700, 168), range = 70, talk = TalkCarteiro });
+        npcs.Add(new Npc { face = Cast.Tucao, p = new Vector2(360, 166), home = new Vector2(360, 166), range = 24, talk = TalkTucao });
+        if (stage <= 1) npcs.Add(new Npc { face = Cast.Lineuzinho, p = new Vector2(470, 160), home = new Vector2(470, 160), range = 20, talk = TalkLineu });
+        if (stage == 2) npcs.Add(new Npc { face = Cast.Caco, p = new Vector2(410, 170), home = new Vector2(410, 170), range = 16, talk = TalkCaco });
+        if (stage == 3) npcs.Add(new Npc { face = Cast.Raimundo, p = new Vector2(200, 166), home = new Vector2(200, 166), range = 18, talk = TalkRaimundo });
+    }
+
+    // ---------------- Atualização ----------------
+
+    public void Update(float dt)
+    {
+        t += dt; toastTime -= dt;
+        Game.I.Music.SetMood(0.5f, true);
+
+        Vector2 input = Vector2.zero;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) input.x += 1;
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) input.y -= 1;
+        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) input.y += 1;
+        moving = input != Vector2.zero;
+        if (moving)
+        {
+            input.Normalize();
+            if (Mathf.Abs(input.x) > Mathf.Abs(input.y)) facing = input.x < 0 ? 2 : 3;
+            else facing = input.y < 0 ? 1 : 0;
+            Move(new Vector2(input.x * Speed * dt, 0));
+            Move(new Vector2(0, input.y * Speed * dt));
+            walkT += dt;
+        }
+
+        foreach (var n in npcs) UpdateNpc(n, dt);
+
+        cam.x = Mathf.Clamp(pos.x - 160, 0, WorldW - 320);
+        cam.y = Mathf.Clamp(pos.y - 120, 0, WorldH - 180);
+
+        if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
+        {
+            var npc = NearNpc();
+            if (npc != null) { Game.I.Sfx.Play(Game.I.Sfx.blip); Talk(npc.talk()); return; }
+            var place = NearPlace();
+            if (place != null) { Game.I.Sfx.Play(Game.I.Sfx.power); place.action(); }
+        }
+    }
+
+    void Move(Vector2 d)
+    {
+        var next = pos + d;
+        if (next.x < 6 || next.x > WorldW - 6 || next.y > WorldH - 4) return;
+        var box = new RectInt((int)(next.x - 4), (int)(next.y - 3), 8, 4);
+        foreach (var s in solids) if (s.Overlaps(box)) return;
+        pos = next;
+    }
+
+    void UpdateNpc(Npc n, float dt)
+    {
+        if ((n.p - pos).sqrMagnitude < 22 * 22) return;
+        if (n.range <= 0) return; // fica parado no seu ponto
+        if (n.pause > 0) { n.pause -= dt; return; }
+        n.p.x += n.dir * 16 * dt;
+        if (Mathf.Abs(n.p.x - n.home.x) > n.range) { n.dir = -n.dir; n.pause = Random.Range(0.8f, 2.2f); }
+    }
+
+    Npc NearNpc()
+    {
+        foreach (var n in npcs) if ((n.p - pos).sqrMagnitude < 16 * 16) return n;
+        return null;
+    }
+
+    Place NearPlace()
+    {
+        foreach (var p in places) if ((p.door - pos).sqrMagnitude < 16 * 16) return p;
+        return null;
+    }
+
+    void Talk(List<Beat> beats) => Game.I.SetScreen(new Cutscene(beats, () => Game.I.SetScreen(this)));
+
+    // ---------------- Interiores ----------------
+
+    Interior inside;
+
+    /// <summary>Tela para onde voltar depois de uma conversa ou missão: o cômodo atual ou a rua.</summary>
+    IScreen Back => (IScreen)inside ?? this;
+
+    void ShowBack() => Game.I.SetScreen(Back);
+
+    void TalkThenBack(List<Beat> beats) => Game.I.SetScreen(new Cutscene(beats, ShowBack));
+
+    void Enter(Room room)
+    {
+        inside = new Interior(room, () => { inside = null; Game.I.SetScreen(this); });
+        Game.I.SetScreen(inside);
+    }
+
+    public Interior DebugEnter(string which)
+    {
+        Enter(which == "casa" ? CasaRoom() : which == "pastelaria" ? PastelariaRoom() : which == "oficina" ? OficinaRoom() : BarRoom());
+        return inside;
+    }
+
+    static void Floor(PixelCanvas c, Color32 a, Color32 b, int tile)
+    {
+        for (int y = Interior.FloorTop - 4; y < 180; y += tile)
+            for (int x = 0; x < 320; x += tile)
+                c.Rect(x, y, tile, tile, ((x + y) / tile) % 2 == 0 ? a : b);
+    }
+
+    static void Wall(PixelCanvas c, Color32 col, Color32 trim)
+    {
+        c.Rect(0, 13, 320, Interior.FloorTop - 17, col);
+        c.Rect(0, Interior.FloorTop - 6, 320, 3, trim);
+    }
+
+    Room CasaRoom()
+    {
+        var r = new Room { name = "CASA DA FAMILIA - SALA" };
+        r.drawBack = (c, tt) =>
+        {
+            Floor(c, new Color32(206, 186, 150, 255), new Color32(190, 168, 134, 255), 10);
+            Wall(c, new Color32(234, 214, 176, 255), new Color32(150, 110, 80, 255));
+            for (int x = 6; x < 320; x += 12) c.Rect(x, 13, 1, 54, new Color32(222, 200, 160, 255));
+            // janela com cortina florida
+            c.Rect(30, 20, 54, 36, new Color32(150, 200, 230, 255));
+            for (int k = 0; k < 2; k++)
+            {
+                int cx = k == 0 ? 24 : 72;
+                c.Rect(cx, 18, 18, 42, new Color32(240, 220, 200, 255));
+                for (int f = 0; f < 6; f++) c.Rect(cx + 3 + (f % 2) * 8, 22 + f * 6, 3, 3, f % 3 == 0 ? Pal.Red : Pal.Pink);
+            }
+            // relógio de parede e quadro
+            c.Circle(150, 30, 7, Pal.WoodDark); c.Circle(150, 30, 5, Pal.Cream);
+            c.Line(150, 30, 150 + Mathf.Cos(tt) * 4, 30 + Mathf.Sin(tt) * 4, Pal.Black);
+            c.Rect(176, 22, 26, 20, Pal.Wood); c.Rect(178, 24, 22, 16, new Color32(90, 150, 100, 255));
+            // sofá bege com manta de crochê
+            c.Rect(40, 76, 80, 22, new Color32(214, 196, 160, 255)); c.Rect(40, 70, 80, 10, new Color32(196, 176, 140, 255));
+            c.Rect(36, 74, 6, 24, new Color32(186, 166, 130, 255)); c.Rect(118, 74, 6, 24, new Color32(186, 166, 130, 255));
+            for (int k = 0; k < 24; k += 3) c.Rect(56 + k, 70, 2, 12, k % 6 == 0 ? Pal.Orange : Pal.Yellow);
+            // TV na estante
+            c.Rect(236, 66, 48, 14, Pal.WoodDark); c.Rect(240, 38, 40, 28, new Color32(40, 40, 46, 255));
+            c.Rect(243, 41, 34, 21, (int)(tt * 5) % 2 == 0 ? new Color32(90, 140, 200, 255) : new Color32(100, 150, 210, 255));
+            // mesa de mármore
+            c.Rect(140, 108, 50, 14, new Color32(226, 226, 230, 255)); c.Rect(142, 110, 46, 2, new Color32(200, 200, 210, 255));
+            c.Rect(144, 122, 3, 6, Pal.WoodDark); c.Rect(183, 122, 3, 6, Pal.WoodDark);
+            c.Rect(160, 104, 8, 5, Pal.Cream); // vaso
+            c.Rect(162, 98, 2, 6, Pal.Green); c.Rect(160, 96, 6, 3, Pal.Red);
+            // biombo
+            c.Rect(296, 40, 18, 40, new Color32(160, 110, 70, 255));
+            for (int k = 0; k < 3; k++) c.Rect(297 + k * 6, 42, 4, 36, new Color32(200, 160, 110, 255));
+        };
+        r.solids.Add(new RectInt(36, 70, 88, 28));
+        r.solids.Add(new RectInt(140, 106, 50, 18));
+        r.solids.Add(new RectInt(236, 60, 48, 20));
+        r.solids.Add(new RectInt(294, 60, 22, 22));
+        r.npcs.Add(new RoomNpc { face = Cast.Nene, p = new Vector2(80, 104), task = Task.Tricot, talk = TalkNene });
+        r.npcs.Add(new RoomNpc { face = Cast.Bebela, p = new Vector2(258, 98), task = Task.Tv, talk = TalkBebela });
+        r.npcs.Add(new RoomNpc { face = Cast.Lineuzinho, p = new Vector2(206, 130), task = Task.Jornal, talk = TalkLineu });
+        return r;
+    }
+
+    Room PastelariaRoom()
+    {
+        var r = new Room { name = "PASTELARIA DO BEICOLA" };
+        r.drawBack = (c, tt) =>
+        {
+            Floor(c, new Color32(200, 70, 60, 255), new Color32(236, 230, 220, 255), 12);
+            Wall(c, new Color32(240, 220, 110, 255), new Color32(200, 160, 60, 255));
+            for (int y = 40; y < 68; y += 6) for (int x = 0; x < 320; x += 6) c.Rect(x, y, 5, 5, new Color32(250, 250, 240, 255));
+            c.Rect(110, 16, 100, 20, Pal.Black);
+            c.TextCenter("PASTEL 8,00  CALDO DE CANA 5,00", 160, 19, Pal.Yellow);
+            c.TextCenter("FIADO SO AMANHA", 160, 27, Pal.Red);
+            // fritadeira com fumaça
+            c.Rect(30, 52, 40, 16, Pal.Gray); c.Rect(32, 54, 36, 6, new Color32(200, 150, 60, 255));
+            for (int k = 0; k < 5; k++) c.Set(36 + k * 7 + (int)(Mathf.Sin(tt * 3 + k) * 2), 50 - (int)Mathf.Repeat(tt * 12 + k * 5, 30), Pal.A(Pal.White, 160));
+        };
+        r.drawFront = (c, tt) =>
+        {
+            // balcão com vitrine de pastéis (na frente do Beiçola)
+            c.Rect(20, 84, 280, 14, new Color32(150, 100, 60, 255));
+            c.Rect(20, 84, 280, 2, new Color32(190, 140, 90, 255));
+            c.Rect(160, 74, 100, 12, Pal.A(new Color32(180, 220, 240, 255), 140));
+            for (int k = 0; k < 6; k++) Art.Pastel(c, 166 + k * 15, 78, 1);
+            for (int k = 0; k < 5; k++) { c.Rect(40 + k * 50, 108, 10, 3, Pal.Red); c.Rect(44 + k * 50, 111, 2, 8, Pal.Gray); }
+        };
+        r.solids.Add(new RectInt(20, 70, 280, 46));
+        r.npcs.Add(new RoomNpc { face = Cast.Beicola, p = new Vector2(80, 86), task = Task.Fritar, talk = TalkBeicola });
+        return r;
+    }
+
+    Room OficinaRoom()
+    {
+        var r = new Room { name = "OFICINA DO PAULAO" };
+        r.drawBack = (c, tt) =>
+        {
+            Floor(c, new Color32(120, 120, 126, 255), new Color32(110, 110, 116, 255), 16);
+            c.Circle(110, 140, 10, new Color32(40, 40, 46, 200)); c.Circle(230, 160, 6, new Color32(40, 40, 46, 200));
+            Wall(c, new Color32(150, 156, 166, 255), new Color32(90, 96, 106, 255));
+            for (int x = 0; x < 320; x += 8) c.Rect(x, 13, 1, 54, new Color32(130, 136, 146, 255));
+            // ferramentas na parede
+            c.Rect(20, 22, 70, 30, new Color32(110, 80, 60, 255));
+            for (int k = 0; k < 7; k++) c.Rect(24 + k * 9, 26, 2, 12 + k % 3 * 4, Pal.Gray);
+            // pneus empilhados
+            for (int k = 0; k < 4; k++) { c.Circle(24, 96 - k * 7, 9, Pal.Black); c.Circle(24, 96 - k * 7, 3, Pal.DarkGray); }
+            // kombi no elevador
+            c.Rect(196, 90, 4, 10, Pal.Gray); c.Rect(300, 90, 4, 10, Pal.Gray);
+            c.Rect(200, 54, 100, 18, Pal.White); c.Rect(200, 72, 100, 16, new Color32(70, 120, 200, 255));
+            for (int k = 0; k < 5; k++) c.Rect(206 + k * 18, 58, 14, 10, Pal.Cyan);
+            c.Circle(220, 90, 6, Pal.Black); c.Circle(282, 90, 6, Pal.Black);
+            c.Rect(150, 76, 30, 20, Pal.Red); c.Rect(152, 78, 26, 3, Pal.Yellow); // caixa de ferramentas
+        };
+        r.solids.Add(new RectInt(196, 50, 110, 52));
+        r.solids.Add(new RectInt(12, 70, 26, 34));
+        r.solids.Add(new RectInt(150, 74, 30, 24));
+        if (stage < Game.Stages.Length - 1)
+            r.npcs.Add(new RoomNpc { face = Cast.Paulao, p = new Vector2(250, 112), task = Task.Chave, talk = TalkPaulao });
+        else
+            r.spots.Add(new RoomSpot { p = new Vector2(250, 110), prompt = "E: LER O BILHETE NA KOMBI", action = () => inside.Talk(PauloBilhete()) });
+        return r;
+    }
+
+    Room BarRoom()
+    {
+        var r = new Room { name = "BAR DO CAMPEONATO" };
+        r.drawBack = (c, tt) =>
+        {
+            Floor(c, new Color32(90, 70, 60, 255), new Color32(80, 62, 52, 255), 14);
+            Wall(c, new Color32(60, 140, 110, 255), new Color32(40, 100, 80, 255));
+            for (int y = 13; y < 68; y += 5) c.Rect(0, y, 320, 1, new Color32(40, 110, 86, 255));
+            bool flick = Mathf.Repeat(tt, 3.1f) < 0.1f;
+            c.Rect(110, 18, 100, 14, Pal.Black);
+            c.TextCenter("CAMPEONATO DO BAIRRO", 160, 22, flick ? Pal.Purple : Pal.Pink);
+            // balcão com garrafas
+            c.Rect(10, 30, 80, 4, Pal.WoodDark);
+            for (int k = 0; k < 9; k++) c.Rect(14 + k * 8, 20, 4, 10, k % 3 == 0 ? Pal.Green : k % 3 == 1 ? Pal.Cream : Pal.Orange);
+            c.Rect(10, 74, 80, 22, new Color32(130, 80, 50, 255)); c.Rect(10, 74, 80, 3, new Color32(170, 110, 70, 255));
+            // palco do Tucão
+            c.Rect(236, 70, 80, 30, new Color32(110, 70, 50, 255)); c.Rect(236, 70, 80, 2, new Color32(150, 100, 70, 255));
+            c.Rect(244, 50, 12, 20, Pal.Black); c.Rect(296, 50, 12, 20, Pal.Black); // caixas de som
+            c.Circle(250, 58, 3, Pal.DarkGray); c.Circle(302, 58, 3, Pal.DarkGray);
+            c.Text("TUCAO E OS INADIMPLENTES", 232, 40, (int)(tt * 2) % 2 == 0 ? Pal.Yellow : Pal.Orange);
+            // mesa do campeonato
+            c.Rect(118, 90, 84, 36, Pal.Wood); c.Rect(122, 94, 76, 28, Pal.Felt);
+            foreach (var (px, py) in new[] { (122, 94), (158, 94), (196, 94), (122, 120), (158, 120), (196, 120) }) c.Circle(px, py, 2, Pal.Black);
+            for (int k = 0; k < 5; k++) Art.Ball(c, 170 + (k % 3) * 5, 100 + k * 4, 2, k + 1);
+            Art.Ball(c, 136, 108, 2, 0);
+            // mesinha do Mordecai e Rigby
+            c.Rect(76, 140, 44, 20, Pal.Wood); c.Rect(78, 142, 40, 16, Pal.Felt);
+        };
+        r.solids.Add(new RectInt(10, 70, 80, 28));
+        r.solids.Add(new RectInt(116, 88, 88, 40));
+        r.solids.Add(new RectInt(236, 66, 80, 34));
+        r.solids.Add(new RectInt(76, 138, 44, 22));
+        r.spots.Add(new RoomSpot { p = new Vector2(160, 136), prompt = "E: JOGAR A FASE " + (stage + 1) + "/" + Game.Stages.Length, action = Bar });
+        r.npcs.Add(new RoomNpc { face = Cast.Tucao, p = new Vector2(276, 104), task = Task.Guitarra, talk = TalkGuitarra });
+        r.npcs.Add(new RoomNpc { face = Cast.Mordecai, p = new Vector2(64, 146), task = Task.Taco, talk = TalkMordecai });
+        r.npcs.Add(new RoomNpc { face = Cast.Rigby, p = new Vector2(132, 152), task = Task.Taco, talk = TalkMordecai });
+        return r;
+    }
+
+    // ---------------- Missões secundárias ----------------
+
+    static readonly StageInfo MordecaiStage = new StageInfo { title = "DESAFIO: MORDECAI E RIGBY", rival = Cast.Mordecai, cpuError = 0.04f, shotClock = 22, prize = 60 };
+
+    List<Beat> TalkMordecai()
+    {
+        var M = Cast.Mordecai; var R = Cast.Rigby;
+        Beat B(Face sp, string text) => new Beat(Bg.Bar, A, sp == A ? M : sp, sp, text);
+        if (Game.I.QuestDone(Missions.Sinuca))
+            return new List<Beat> { B(M, "Revanche outro dia, taxista. O Rigby ainda ta chorando no banheiro."), B(R, "Nao to chorando! Entrou giz no meu olho!") };
+        var first = B(M, "E ai, taxista. A gente veio de um parque bem longe so pra jogar sinuca aqui.");
+        var taunt = B(R, "Aposto que ele nem sabe segurar o taco! Hahaha!");
+        taunt.Ask(
+            new Choice("Bora uma partida. (VALE R$ 60)", () => Cutscene.After = StartMordecaiMatch,
+                B(A, "Taxista nao foge de corrida. Nem de sinuca."), B(M, "Ohhh! Agora ficou serio.")),
+            new Choice("Voces sao o que, um passaro e um guaxinim?", B(M, "Gaio-azul, cara."), B(R, "E eu sou um guaxinim. Algum problema?"), B(A, "Nenhum. Aqui no bairro ja vi coisa pior: o Tucao.")),
+            new Choice("Hoje nao.", B(R, "Medroso! Medroso!")));
+        return new List<Beat> { first, taunt };
+    }
+
+    void StartMordecaiMatch()
+    {
+        Game.I.SetScreen(new PoolGame(MordecaiStage, -1, (won, pts) =>
+        {
+            Beat B(Face sp, string text) => new Beat(Bg.Bar, A, sp == A ? Cast.Mordecai : sp, sp, text);
+            var beats = new List<Beat>();
+            if (won)
+            {
+                if (!Game.I.QuestDone(Missions.Sinuca))
+                {
+                    Game.I.CompleteQuest(Missions.Sinuca);
+                    Game.I.AddTaxiCash(MordecaiStage.prize);
+                    beats.Add(B(null, "MISSAO COMPLETA! Caixinha +R$ " + MordecaiStage.prize + "."));
+                }
+                beats.Add(B(Cast.Mordecai, "Cara... perdemos pra um taxista. Ninguem pode saber disso."));
+                beats.Add(B(Cast.Rigby, "Isso nao conta! Eu tava com o taco torto!"));
+            }
+            else
+            {
+                beats.Add(B(Cast.Rigby, "Hahaha! Perdeu! Perdeu pro guaxinim!"));
+                beats.Add(B(A, "Revanche quando eu quiser. E so falar com eles de novo."));
+            }
+            TalkThenBack(beats);
+        }));
+    }
+
+    List<Beat> TalkGuitarra()
+    {
+        var T = Cast.Tucao;
+        Beat B(Face sp, string text) => new Beat(Bg.Bar, A, T, sp, text);
+        var first = B(T, Game.I.QuestDone(Missions.Guitarra)
+            ? "Cunhado, voce me humilhou nas tres. Agora quer tocar so por diversao?"
+            : "Cunhado! Montei uma banda: Tucao e os Inadimplentes. Duvido voce me ganhar na guitarra.");
+        first.Ask(
+            new Choice("Bora duelar!", () => Cutscene.After = () => Game.I.SetScreen(new GuitarDuel(ShowBack)),
+                B(A, "Taxista tem ritmo. E a seta do pisca, Tucao.")),
+            new Choice("Inadimplentes?", B(T, "E o nome da banda. E a situacao de todos os integrantes.")),
+            new Choice("Depois, Tucao.", B(T, "Vai fugir, ne? Igual foge da conta do Beicola.")));
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkMadruga()
+    {
+        var M = Cast.Madruga;
+        if (Game.I.QuestDone(Missions.Acapulco))
+            return new List<Beat> { L(M, M, "Taxista! Acapulco foi um sonho. Agora so preciso de um jeito de voltar. De graca."), L(M, A, "Seu Madruga, o senhor ainda ta aqui no ponto?") , L(M, M, "Voltei de carona. Com o caminhao do gas.") };
+        var first = L(M, M, "Taxista! Preciso ir pra Acapulco. Dizem que la e o paraiso. So que... o pagamento fica pra depois.");
+        first.Ask(
+            new Choice("Entra ai, Seu Madruga!", () => Cutscene.After = StartAcapulco,
+                L(M, A, "Coloca o cinto. Taxista nao perde passageiro."), L(M, M, "Cinto? O meu ta segurando a calca.")),
+            new Choice("Acapulco e no Mexico!", L(M, M, "E dai? Taxi vai a qualquer lugar. Ou nao e taxi?")),
+            new Choice("O senhor paga adiantado?", L(M, M, "Adiantado? Eu nao pago nem atrasado, vou pagar adiantado?")));
+        return new List<Beat> { first };
+    }
+
+    void StartAcapulco()
+    {
+        Game.I.SetScreen(new TaxiRide(ok =>
+        {
+            var M = Cast.Madruga;
+            var beats = new List<Beat>();
+            if (ok)
+            {
+                if (!Game.I.QuestDone(Missions.Acapulco))
+                {
+                    Game.I.CompleteQuest(Missions.Acapulco);
+                    Game.I.AddTaxiCash(70);
+                    beats.Add(L(M, M, "Que maravilha! Nao tenho dinheiro pra corrida, mas achei esse bilhete premiado na areia. Fica com o premio."));
+                    beats.Add(L(M, null, "MISSAO COMPLETA! Caixinha +R$ 70."));
+                }
+                else beats.Add(L(M, M, "Acapulco de novo! Taxista, voce e o melhor amigo que eu nunca paguei."));
+            }
+            else
+            {
+                beats.Add(L(M, M, "Assim nao da, taxista. Vou esperar o onibus. Me chama quando aprender a dirigir."));
+                beats.Add(L(M, A, "Fala com ele de novo no ponto pra tentar outra vez."));
+            }
+            TalkThenBack(beats);
+        }));
+    }
+
+
+    string Gift(string key, int type)
+    {
+        if (gifts.Contains(key)) return null;
+        if (!Game.I.GivePower(type)) return "(Sua sacola de poderes esta cheia.)";
+        gifts.Add(key);
+        toast = "GANHOU: " + Art.PowerNames[type];
+        toastTime = 3f;
+        return "Ganhou " + Art.PowerNames[type] + " para a proxima partida!";
+    }
+
+    // ---------------- Lugares e conversas ----------------
+
+    List<Beat> TalkNene()
+    {
+        bool first = !gifts.Contains("casa");
+        var beats = new List<Beat>
+        {
+            new Beat(Bg.House, A, Cast.Nene, Cast.Nene, first
+                ? "Toma, meu filho, um santinho da sorte. Se errar a tacada, Deus te da outra chance."
+                : "Vai com Deus, Acostinho. E volta cedo que amanha tem feira."),
+        };
+        var g = Gift("casa", 4);
+        if (g != null) beats.Add(new Beat(Bg.House, A, Cast.Nene, null, g));
+        return beats;
+    }
+
+    List<Beat> TalkBeicola()
+    {
+        var beats = new List<Beat>
+        {
+            new Beat(Bg.Pastelaria, A, Cast.Beicola, Cast.Beicola, "Orcamento: R$ " + Game.I.Money + " de R$ " + Game.Goal + ". Pastel so sai com dinheiro na mao, Acostinho."),
+        };
+        if (!gifts.Contains("pastel"))
+            beats.Add(new Beat(Bg.Pastelaria, A, Cast.Beicola, Cast.Beicola, "Mas toma um pastel de amostra. Pastel do Beicola da sorte ate em sinuca."));
+        var g = Gift("pastel", 1);
+        if (g != null) beats.Add(new Beat(Bg.Pastelaria, A, Cast.Beicola, null, g));
+        return beats;
+    }
+
+    List<Beat> TalkPaulao()
+    {
+        var beats = new List<Beat> { new Beat(Bg.Oficina, A, Cast.Paulao, Cast.Paulao, "Ta olhando a minha Kombi, taxista? Na final a gente se ve. Se voce chegar la.") };
+        if (!gifts.Contains("oficina"))
+            beats.Add(new Beat(Bg.Oficina, A, Cast.Paulao, Cast.Paulao, "Leva essa buzina velha. Eu nao preciso de sorte, ja voce..."));
+        var g = Gift("oficina", 5);
+        if (g != null) beats.Add(new Beat(Bg.Oficina, A, Cast.Paulao, null, g));
+        return beats;
+    }
+
+    List<Beat> PauloBilhete() => new List<Beat>
+    {
+        new Beat(Bg.Oficina, A, null, null, "A oficina esta vazia. Um bilhete na Kombi: 'FUI PRO BAR. HOJE E A FINAL.'"),
+        new Beat(Bg.Oficina, A, null, A, "Ele ta nervoso. Taxista sente o medo no retrovisor."),
+    };
+
+    void Bar() => Game.I.StartStage(stage);
+    void Loja() => Game.I.SetScreen(new CueShop(() => Game.I.SetScreen(this)));
+    void Taxi() => Game.I.SetScreen(new TaxiRide(() => Game.I.SetScreen(this)));
+
+    static Beat L(Face npc, Face speaker, string text) => new Beat(Bg.Street, A, npc, speaker, text);
+
+    void Toast(string text) { toast = text; toastTime = 3f; }
+
+    Choice GiftChoice(string text, Face npc, string key, int type, string thanks)
+    {
+        var gift = L(npc, null, "");
+        return new Choice(text, () => gift.text = Gift(key, type) ?? "(Voce ja ganhou esse presente hoje.)",
+            L(npc, npc, thanks), gift);
+    }
+
+    List<Beat> TalkTucao()
+    {
+        var T = Cast.Tucao;
+        var first = L(T, T, stage == 0
+            ? "Bora pro bar, cunhado! Vou te ensinar a jogar. Mas antes... me empresta vinte?"
+            : "Perdi, mas to torcendo por voce, cunhado. Me empresta vinte?");
+        var no = new Choice("Ta duro, cunhado.", L(T, A, "Tucao, eu so tenho a caixinha do taxi e ela e sagrada."), L(T, T, "Sagrada e a minha fome, cunhado."));
+        if (Game.I.TaxiCash >= 20 && !gifts.Contains("tucao"))
+        {
+            var lend = GiftChoice("Toma vinte. (CAIXINHA -20)", T, "tucao", 0, "Valeu! Toma essa regua que achei no lixo da escola. Ajuda na mira.");
+            var pay = lend.effect;
+            lend.effect = () => { Game.I.AddTaxiCash(-20); pay(); };
+            first.Ask(lend, no, new Choice("Vinte? Quando voce me pagou?", L(T, T, "Em 1998. Eu lembro. Voce que nao lembra.")));
+        }
+        else first.Ask(no, new Choice("Vai trabalhar, Tucao.", L(T, T, "Trabalhar da trabalho, cunhado. Eu sou empreendedor.")));
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkBebela()
+    {
+        var B = Cast.Bebela;
+        var first = L(B, B, "Amor! Passei na loja da esquina e vi um vestido LINDO. Pra festa da mamae, sabe?");
+        first.Ask(
+            new Choice("O dinheiro e dos pasteis!", L(B, A, "Bebel, cada real e um pastel. Sem pastel, sua mae me deserda."), L(B, B, "Ta bom, ta bom. Mas depois da final, vestido.")),
+            GiftChoice("Ganho a final e te dou dois.", B, "bebela", 3, "Ai, que homem! Toma um beijo de sorte. Faz a bola ficar ate maior!"),
+            new Choice("Voce ja ta linda assim.", L(B, B, "Para, Acostinho... Mas continua."))
+        );
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkMarta()
+    {
+        var M = Cast.Marta;
+        var first = L(M, M, "Acostinho, chega mais. Sabe da ultima? Eu sei. Eu sempre sei.");
+        first.Ask(
+            new Choice("Conta tudo, Dona Marta.",
+                L(M, M, "O Paulao treina toda noite na oficina. Mas so acerta tacada de frente."),
+                L(M, M, "Bola encostada na tabela ele erra. Ouvi da janela. Sem querer, claro."),
+                L(M, A, "Dona Marta, a senhora devia trabalhar pro governo.")),
+            new Choice("Fofoca nao e comigo.", L(M, M, "Hum. Foi o que o Tucao disse antes de me contar que deve pra voce.")),
+            new Choice("E da senhora, o que dizem?", L(M, M, "Nada. Porque quem conta sou eu."))
+        );
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkPicole()
+    {
+        var Z = Cast.Picole;
+        var first = L(Z, Z, "Olha o picole! Groselha, coco, limao! Dois real, taxista!");
+        var buy = Game.I.TaxiCash >= 2
+            ? new Choice("Um de coco. (CAIXINHA -2)", () => { Game.I.AddTaxiCash(-2); Toast("PICOLE DE COCO: REFRESCANTE"); },
+                L(Z, A, "Hmmm. Picole de coco no sol do suburbio. Isso e o Brasil."), L(Z, Z, "Volte sempre! Pode trazer a sogra."))
+            : new Choice("Um de coco. (CAIXINHA -2)", L(Z, Z, "Caixinha vazia? Vai rodar com esse taxi, Acostinho!"));
+        first.Ask(buy,
+            new Choice("Bota no fiado, Ze.", L(Z, Z, "Fiado? Olha a placa: FIADO SO AMANHA."), L(Z, A, "Entao amanha eu volto."), L(Z, Z, "Amanha a placa continua la.")),
+            new Choice("Ta vendendo bem?", L(Z, Z, "Desde que abriram o campeonato, picole de limao e o que mais sai. Pra acalmar os nervos.")));
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkPadre()
+    {
+        var P = Cast.Padre;
+        var first = L(P, P, "A paz, meu filho. Soube que voce vai jogar sinuca pelos pasteis da sogra. Nobre causa.");
+        first.Ask(
+            GiftChoice("Me abencoe, padre.", P, "padre", 4, "Que a bola corra reta e a cacapa seja larga. Toma, bandeira de procissao. Bandeira dois."),
+            new Choice("Sinuca e pecado, padre?", L(P, P, "Pecado e jogar mal. Acerta essas bolas pra honra do bairro."), L(P, A, "Amem, padre.")),
+            new Choice("O senhor joga?", L(P, P, "Joguei no seminario. Me chamavam de Santo Taco."), L(P, A, "Eu sabia que tinha milagre nessa mesa."))
+        );
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkPedrinho()
+    {
+        var K = Cast.Pedrinho;
+        var first = L(K, K, "Tio Acostinho! Chutei a bola no quintal da Dona Marta. Pega pra mim? Eu te pago!");
+        Choice help = gifts.Contains("pedrinho")
+            ? new Choice("De novo, Pedrinho?", L(K, K, "Foi sem querer. De novo."))
+            : new Choice("Vai, eu pego. (+R$ 5)", () => { gifts.Add("pedrinho"); Game.I.AddTaxiCash(5); Toast("CAIXINHA +R$ 5"); },
+                L(K, null, "Acostinho pula o muro, foge do cachorro e devolve a bola."),
+                L(K, K, "Valeu, tio! Toma cinco reais. Era do lanche, mas voce mereceu."));
+        first.Ask(help,
+            new Choice("Pede pro Tucao.", L(K, K, "O Tucao pegou da ultima vez e vendeu a bola pro Ze do Picole.")),
+            new Choice("Me ensina a chutar?", L(K, K, "Facil: mira no canto, igual sinuca. So que com o pe."), L(K, A, "Vou usar isso na final.")));
+        return new List<Beat> { first };
+    }
+
+    List<Beat> TalkCarteiro()
+    {
+        var C = Cast.Carteiro;
+        var first = L(C, C, "Acostinho Carrara? Carta pra voce. Do Detran.");
+        first.Ask(
+            new Choice("Nao conheco esse homem.", L(C, C, "Mas a foto da multa e sua. De oculos escuros, a noite."), L(C, A, "E estilo, Cicero. Nao e crime.")),
+            new Choice("Abre e le pra mim.", L(C, C, "Excesso de velocidade na Rua da Pastelaria. Trinta e dois por hora."), L(C, A, "Trinta e dois?! Meu taxi nunca chegou nisso!")),
+            new Choice("Devolve ao remetente.", L(C, C, "O remetente e o governo, Acostinho. Ele sempre acha voce."))
+        );
+        return new List<Beat> { first };
+    }
+
+    void Banca()
+    {
+        string[] head =
+        {
+            "TAXISTA SE INSCREVE NO CAMPEONATO DE SINUCA. BAIRRO DUVIDA.",
+            "ZEBRA NO BAR: ACOSTINHO PASSA DE FASE E PEDE PASTEL DE COMEMORACAO.",
+            "CACO ANTIBES RECLAMA DO CHAO DO BAR: 'EU ODEIO POBRE'.",
+            "PROFESSOR RAIMUNDO PROMETE AULA DE GEOMETRIA NA SEMIFINAL.",
+            "FINAL HISTORICA: TAXI CONTRA KOMBI. BEICOLA JA ESQUENTA O OLEO.",
+        };
+        Talk(new List<Beat>
+        {
+            new Beat(Bg.Street, A, null, null, "JORNAL DO BAIRRO: " + head[Mathf.Clamp(stage, 0, head.Length - 1)]),
+            new Beat(Bg.Street, A, null, A, stage == 0 ? "Duvida? Vou mostrar pra eles." : "Saiu no jornal! Agora eu sou celebridade de banca."),
+        });
+    }
+
+    void Escola()
+    {
+        var beats = new List<Beat> { new Beat(Bg.Street, A, Cast.Raimundo, null, "Na lousa da escola, a giz: 'ANGULO DE INCIDENCIA = ANGULO DE REFLEXAO'.") };
+        var ask = new Beat(Bg.Street, A, Cast.Raimundo, A, "Isso aqui e tabela de sinuca disfarcada de aula.");
+        ask.Ask(
+            new Choice("Copiar no caderno.", new Beat(Bg.Street, A, Cast.Raimundo, null, "Acostinho anota: bater na tabela no mesmo angulo que voltar. Mira mais esperta."),
+                new Beat(Bg.Street, A, Cast.Raimundo, A, "Se eu tivesse estudado assim, hoje era piloto de aviao.")),
+            new Choice("Deixar pra la.", new Beat(Bg.Street, A, Cast.Raimundo, A, "Taxista aprende na rua, nao na lousa.")));
+        beats.Add(ask);
+        Talk(beats);
+    }
+
+    void Igreja()
+    {
+        var ask = new Beat(Bg.Black, A, null, null, "A igreja esta fresquinha e silenciosa. Uma vela custa R$ 1 da caixinha.");
+        ask.Ask(
+            new Choice("Acender uma vela.", () => { if (Game.I.TaxiCash > 0) Game.I.AddTaxiCash(-1); },
+                new Beat(Bg.Black, A, null, A, "Santo Antonio, nao precisa casamento, nao. So umas bolas na cacapa.")),
+            new Choice("So rezar.", new Beat(Bg.Black, A, null, A, "Senhor, que a sogra goste dos pasteis. E que o Paulao erre.")),
+            new Choice("Sair de fininho.", new Beat(Bg.Black, A, null, null, "Acostinho tropeca no banco. Eco por toda a igreja.")));
+        Talk(new List<Beat> { ask });
+    }
+
+    void Onibus() => Talk(new List<Beat>
+    {
+        new Beat(Bg.Street, A, null, null, "PONTO DE ONIBUS. Proximo onibus: quando Deus quiser."),
+        new Beat(Bg.Street, A, null, A, "Taxista esperando onibus? Isso nunca aconteceu. Ninguem viu."),
+    });
+
+    List<Beat> TalkLineu() => new List<Beat>
+    {
+        new Beat(Bg.Street, A, Cast.Lineuzinho, Cast.Lineuzinho, stage == 0
+            ? "Estou medindo o meio-fio. Dois centimetros fora da norma. Vou notificar a prefeitura."
+            : "Perdi por um angulo de 0,3 grau. Exijo a ata da partida."),
+        new Beat(Bg.Street, A, Cast.Lineuzinho, A, "Lineuzinho, a unica norma do suburbio e: pastel quente e cerveja gelada."),
+    };
+
+    List<Beat> TalkCaco() => new List<Beat>
+    {
+        new Beat(Bg.Street, A, Cast.Caco, Cast.Caco, "Voce e taxista? Otimo. Me leva ate o bar, sao trinta metros mas eu nao piso nesse chao."),
+        new Beat(Bg.Street, A, Cast.Caco, A, "Caco, o bar e ali. E a corrida minima e cinco reais."),
+        new Beat(Bg.Street, A, Cast.Caco, Cast.Caco, "Cinco reais?! Por isso que esse bairro nao vai pra frente."),
+    };
+
+    List<Beat> TalkRaimundo() => new List<Beat>
+    {
+        new Beat(Bg.Street, A, Cast.Raimundo, Cast.Raimundo, "Aluno Acostinho, ja estudou geometria pra semifinal? Angulo de incidencia, angulo de reflexao..."),
+        new Beat(Bg.Street, A, Cast.Raimundo, A, "Professor, eu estudei o angulo do retrovisor. Serve de cola?"),
+    };
+
+    // ---------------- Desenho ----------------
+
+    int X(float wx) => Mathf.RoundToInt(wx - cam.x);
+    int Y(float wy) => Mathf.RoundToInt(wy - cam.y);
+    void R(PixelCanvas c, float x, float y, int w, int h, Color32 col) => c.Rect(X(x), Y(y), w, h, col);
+
+    static uint Hash(int n)
+    {
+        uint h = (uint)n * 2654435761u;
+        h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+        return h;
+    }
+
+    public void Draw(PixelCanvas c)
+    {
+        // quintais e árvores ao fundo
+        c.Clear(new Color32(84, 150, 74, 255));
+        for (int gy = (int)cam.y / 6; gy < (int)cam.y / 6 + 32; gy++)
+            for (int gx = (int)cam.x / 6; gx < (int)cam.x / 6 + 56; gx++)
+            {
+                uint h = Hash(gx * 7919 + gy);
+                if (h % 4 == 0) R(c, gx * 6 + h % 4, gy * 6 + (h >> 4) % 4, 2, 1, new Color32(104, 172, 86, 255));
+            }
+        for (int k = 0; k < 24; k++) DrawBackTree(c, k * 58 + (int)(Hash(k) % 20), 18 + (int)(Hash(k + 50) % 16));
+
+        DrawSidewalk(c, SidewalkTop, RoadTop - SidewalkTop);
+        DrawRoad(c);
+        DrawSidewalk(c, RoadBottom, 12);
+        DrawPraca(c);
+        DrawCampo(c, 820, 238);
+
+        DrawNeighbor(c, 0);
+        DrawHouse(c, 56);
+        DrawPastelaria(c, 236);
+        DrawBar(c, 360);
+        DrawLoja(c, 516);
+        DrawOficina(c, 580);
+        DrawParkedTaxi(c, 250, 184);
+        DrawKombi(c, 690, 150);
+        DrawBanca(c, 770);
+        DrawEscola(c, 840);
+        DrawIgreja(c, 1030);
+        DrawNeighbor(c, 1222);
+        DrawBusStop(c, 1166);
+        foreach (var px in Poles) DrawPole(c, px);
+        foreach (var tx in new[] { 60, 220, 410, 600, 760, 1060, 1210 }) DrawTree(c, tx, 232);
+        DrawWires(c);
+
+        var actors = new List<(float y, System.Action draw)>();
+        actors.Add((pos.y, () => DrawWalker(c, A, pos, facing, moving ? walkT : 0)));
+        foreach (var n in npcs)
+        {
+            var nn = n;
+            bool still = nn.range <= 0 || nn.pause > 0 || (nn.p - pos).sqrMagnitude < 22 * 22;
+            actors.Add((n.p.y, () => DrawWalker(c, nn.face, nn.p, still ? 0 : (nn.dir < 0 ? 2 : 3), still ? 0 : t)));
+        }
+        actors.Sort((a, b) => a.y.CompareTo(b.y));
+        foreach (var a in actors) a.draw();
+
+        DrawHud(c);
+    }
+
+    // calçada de pedra portuguesa (mosaico rosado e cinza, como na rua da série)
+    void DrawSidewalk(PixelCanvas c, int y0, int h)
+    {
+        R(c, cam.x, y0, 320, h, new Color32(206, 170, 150, 255));
+        int sx = (int)cam.x / 4 * 4;
+        for (int y = y0; y < y0 + h; y += 3)
+            for (int x = sx + ((y / 3) % 2) * 2; x < sx + 324; x += 4)
+            {
+                uint hh = Hash(x * 31 + y * 977);
+                var col = hh % 5 == 0 ? new Color32(160, 70, 60, 255) : hh % 3 == 0 ? new Color32(186, 180, 170, 255) : new Color32(222, 190, 166, 255);
+                R(c, x, y, 3, 2, col);
+            }
+        R(c, cam.x, y0 + h - 2, 320, 2, new Color32(170, 160, 150, 255)); // meio-fio
+    }
+
+    void DrawRoad(PixelCanvas c)
+    {
+        R(c, cam.x, RoadTop, 320, RoadBottom - RoadTop, new Color32(92, 92, 96, 255));
+        for (int i = 0; i < 90; i++)
+        {
+            uint h = Hash(i + (int)cam.x / 40 * 97);
+            R(c, cam.x + h % 320, RoadTop + 2 + (h >> 8) % 32, 2, 1, new Color32(110, 110, 114, 255));
+        }
+        // sombra do poste na rua, como na foto
+        R(c, 520 + 10, RoadTop + 22, 14, 3, new Color32(60, 60, 64, 255));
+    }
+
+    static readonly int[] Poles = { 236, 520, 816, 1150 };
+
+    // praça: pedra portuguesa em ondas, chafariz, bancos, coreto e carrinho de picolé
+    void DrawPraca(PixelCanvas c)
+    {
+        R(c, 250, 232, 470, 68, new Color32(226, 222, 210, 255));
+        for (int y = 232; y < 300; y += 2)
+            for (int x = 250; x < 720; x += 2)
+            {
+                if (x + 2 < cam.x || x > cam.x + 322 || y + 2 < cam.y || y > cam.y + 182) continue;
+                float wave = Mathf.Sin(x * 0.09f) * 4;
+                if (Mathf.Repeat(y + wave, 12) < 2) R(c, x, y, 2, 2, new Color32(120, 118, 126, 255));
+            }
+        // chafariz
+        c.Circle(X(330), Y(266), 17, new Color32(170, 166, 156, 255));
+        c.Circle(X(330), Y(266), 14, new Color32(70, 140, 200, 255));
+        c.Circle(X(330), Y(266), 4, new Color32(170, 166, 156, 255));
+        for (int k = 0; k < 6; k++)
+        {
+            float ph = Mathf.Repeat(t * 1.4f + k / 6f, 1f);
+            float ang = k * Mathf.PI / 3;
+            c.Set(X(330 + Mathf.Cos(ang) * ph * 10), Y(258 - Mathf.Sin(ph * Mathf.PI) * 8 + Mathf.Sin(ang) * ph * 4), new Color32(200, 230, 255, 255));
+        }
+        foreach (var bx in new[] { 270, 380, 690 })
+        {
+            R(c, bx, 246, 22, 3, Pal.Wood); R(c, bx, 250, 22, 2, Pal.WoodDark);
+            R(c, bx + 1, 252, 2, 3, Pal.DarkGray); R(c, bx + 19, 252, 2, 3, Pal.DarkGray);
+        }
+        // coreto
+        R(c, 556, 262, 88, 14, new Color32(200, 196, 186, 255));
+        for (int k = 0; k < 6; k++) R(c, 562 + k * 15, 236, 3, 28, Pal.White);
+        for (int k = 0; k < 88; k += 4) R(c, 556 + k, 256, 2, 6, Pal.White);
+        for (int k = 0; k < 14; k++) R(c, 552 + k * 3, 234 - k, 96 - k * 6, 1, k % 3 == 0 ? Pal.FeltDark : new Color32(50, 130, 80, 255));
+        R(c, 598, 216, 4, 6, Pal.Gold);
+        // carrinho de picolé
+        R(c, 466, 240, 24, 12, Pal.White); R(c, 466, 240, 24, 3, new Color32(60, 150, 220, 255));
+        c.Text("PICOLE", X(467), Y(244), Pal.Red);
+        c.Circle(X(470), Y(254), 2.5f, Pal.Black); c.Circle(X(486), Y(254), 2.5f, Pal.Black);
+        R(c, 476, 226, 2, 14, Pal.Gray); R(c, 466, 222, 22, 5, (int)(t * 2) % 2 == 0 ? Pal.Red : Pal.Yellow);
+    }
+
+    void DrawCampo(PixelCanvas c, float x, float y)
+    {
+        R(c, x, y, 190, 58, new Color32(150, 120, 80, 255)); // terra batida
+        for (int k = 0; k < 40; k++) { uint h = Hash(k + 300); R(c, x + h % 186, y + (h >> 8) % 56, 3, 2, new Color32(96, 160, 80, 255)); }
+        R(c, x, y, 190, 1, Pal.White); R(c, x, y + 57, 190, 1, Pal.White);
+        R(c, x + 95, y, 1, 58, Pal.White); c.Ring(X(x + 95), Y(y + 29), 9, Pal.White);
+        foreach (var gx in new[] { x - 2, x + 186 })
+        {
+            R(c, gx, y + 18, 6, 1, Pal.White); R(c, gx, y + 40, 6, 1, Pal.White);
+            R(c, gx + (gx < x ? 0 : 5), y + 18, 1, 22, Pal.White);
+        }
+        float bx = x + 95 + Mathf.Sin(t * 1.3f) * 60, by = y + 29 + Mathf.Sin(t * 2.1f) * 16;
+        c.Circle(X(bx), Y(by), 2, Pal.White); c.Set(X(bx), Y(by), Pal.Black);
+    }
+
+    void DrawBanca(PixelCanvas c, float x)
+    {
+        R(c, x, 104, 40, 42, new Color32(40, 120, 70, 255));
+        R(c, x - 2, 98, 44, 8, new Color32(30, 90, 54, 255));
+        c.Text("BANCA", X(x + 11), Y(100), Pal.Yellow);
+        for (int k = 0; k < 4; k++) R(c, x + 3 + k * 9, 110, 8, 11, k % 2 == 0 ? Pal.White : Pal.Cream);
+        for (int k = 0; k < 4; k++) { R(c, x + 4 + k * 9, 112, 6, 1, Pal.Black); R(c, x + 4 + k * 9, 115, 5, 3, k % 2 == 0 ? Pal.Red : Pal.Blue); }
+        R(c, x + 6, 126, 28, 20, new Color32(30, 30, 34, 255));
+    }
+
+    void DrawEscola(PixelCanvas c, float x)
+    {
+        R(c, x, 66, 170, 80, new Color32(240, 232, 200, 255));
+        R(c, x, 62, 170, 6, new Color32(200, 190, 160, 255));
+        R(c, x, 118, 170, 28, new Color32(70, 110, 180, 255));
+        R(c, x + 10, 70, 150, 10, Pal.Navy);
+        c.Text("ESCOLA ESTADUAL", X(x + 52), Y(72), Pal.White);
+        for (int k = 0; k < 6; k++) Window(c, x + 8 + k * 27, 88, 18, 14);
+        R(c, x + 70, 108, 30, 38, new Color32(60, 60, 70, 255));
+        for (int k = 0; k < 30; k += 3) R(c, x + 70 + k, 108, 1, 38, Pal.Gray);
+        R(c, x + 140, 112, 2, 34, Pal.Gray); R(c, x + 142, 112, 12, 8, new Color32(40, 150, 70, 255)); R(c, x + 146, 114, 4, 4, Pal.Yellow); // bandeira
+    }
+
+    void DrawIgreja(PixelCanvas c, float x)
+    {
+        var wall = new Color32(250, 248, 240, 255);
+        R(c, x, 74, 110, 72, wall);
+        for (int k = 0; k < 20; k++) R(c, x + k * 2.75f, 74 - k, (int)(110 - k * 5.5f), 1, wall); // frontão
+        R(c, x + 44, 26, 22, 30, wall); R(c, x + 42, 24, 26, 3, Pal.Gold);
+        R(c, x + 54, 12, 2, 12, Pal.Gold); R(c, x + 50, 16, 10, 2, Pal.Gold); // cruz
+        c.Circle(X(x + 55), Y(40), 5, Pal.DarkGray); R(c, x + 53, 38 + (int)(Mathf.Sin(t * 3) * 1), 4, 5, Pal.Gold); // sino
+        c.Circle(X(x + 55), Y(68), 6, new Color32(120, 60, 160, 255)); c.Circle(X(x + 55), Y(68), 3, new Color32(240, 200, 80, 255)); // rosácea
+        R(c, x + 44, 106, 22, 40, Pal.WoodDark); R(c, x + 54, 106, 1, 40, Pal.Black);
+        c.Circle(X(x + 55), Y(106), 11, Pal.WoodDark);
+        Window(c, x + 14, 92, 12, 24); Window(c, x + 84, 92, 12, 24);
+        R(c, x + 36, 144, 38, 3, new Color32(200, 196, 186, 255));
+    }
+
+    void DrawBusStop(PixelCanvas c, float x)
+    {
+        R(c, x, 134, 40, 3, new Color32(60, 70, 90, 255));
+        R(c, x + 2, 137, 2, 17, Pal.Gray); R(c, x + 36, 137, 2, 17, Pal.Gray);
+        R(c, x + 4, 140, 32, 10, Pal.A(new Color32(160, 210, 230, 255), 120));
+        R(c, x + 6, 150, 28, 2, Pal.Wood);
+        R(c, x + 44, 126, 10, 8, Pal.Yellow); c.Text("BUS", X(x + 44), Y(128), Pal.Black); R(c, x + 48, 134, 2, 20, Pal.Gray);
+    }
+
+    void DrawBackTree(PixelCanvas c, float x, float y)
+    {
+        c.Circle(X(x), Y(y + 40), 22, new Color32(40, 100, 44, 255));
+        c.Circle(X(x + 10), Y(y + 30), 16, new Color32(56, 124, 52, 255));
+        c.Circle(X(x - 8), Y(y + 36), 12, new Color32(70, 140, 60, 255));
+    }
+
+    /// <summary>Telhado de quatro águas em telha colonial.</summary>
+    void HipRoof(PixelCanvas c, float x, float y, int w, int h, Color32 tile)
+    {
+        var dark = Color32.Lerp(tile, Pal.Black, 0.25f);
+        var light = Color32.Lerp(tile, Pal.White, 0.15f);
+        for (int k = 0; k < h; k++)
+        {
+            int inset = (h - k) * 2 / 3;
+            R(c, x + inset, y + k, w - inset * 2, 1, k % 4 == 3 ? dark : tile);
+            for (int sx = inset + ((k / 4) % 2) * 3; sx < w - inset; sx += 6) R(c, x + sx, y + k, 1, 1, dark);
+        }
+        R(c, x + h * 2 / 3, y, w - h * 4 / 3, 1, light);
+        R(c, x - 2, y + h, w + 4, 2, dark); // beiral
+    }
+
+    void Window(PixelCanvas c, float x, float y, int w, int h)
+    {
+        R(c, x - 1, y - 1, w + 2, h + 2, Pal.White);
+        R(c, x, y, w, h, new Color32(70, 80, 100, 255));
+        for (int k = 4; k < w; k += 5) R(c, x + k, y, 1, h, Pal.White);
+        R(c, x, y + h / 2, w, 1, Pal.White);
+        R(c, x + 1, y + 1, 2, 2, new Color32(150, 180, 210, 255));
+    }
+
+    void DrawNeighbor(PixelCanvas c, float x)
+    {
+        R(c, x, 70, 54, 78, new Color32(232, 196, 110, 255));
+        R(c, x, 66, 54, 6, new Color32(210, 170, 90, 255));
+        R(c, x + 14, 96, 26, 52, new Color32(200, 160, 84, 255));
+        c.Circle(X(x + 27), Y(100), 13, new Color32(200, 160, 84, 255));
+        R(c, x + 18, 104, 18, 44, new Color32(60, 120, 110, 255));
+        for (int k = 0; k < 5; k++) R(c, x + 4 + k * 10, 140, 8, 8, new Color32(190, 96, 70, 255)); // telhas empilhadas
+    }
+
+    // casa da família: reboco rosa, telhado colonial, janelões, muro baixo com portão de ferro
+    void DrawHouse(PixelCanvas c, float x)
+    {
+        var pink = new Color32(236, 170, 150, 255);
+        var pinkDark = new Color32(206, 140, 124, 255);
+        HipRoof(c, x + 8, 50, 148, 30, new Color32(196, 104, 70, 255));
+        R(c, x + 10, 82, 144, 52, pink);
+        R(c, x + 10, 82, 144, 3, pinkDark);
+        R(c, x + 44, 84, 2, 50, new Color32(140, 200, 170, 255)); // colunas verde-água
+        R(c, x + 50, 84, 2, 50, new Color32(140, 200, 170, 255));
+        Window(c, x + 16, 92, 24, 22);
+        Window(c, x + 58, 92, 34, 22);
+        Window(c, x + 98, 92, 22, 22);
+        R(c, x + 126, 96, 16, 38, Pal.WoodDark); c.Set(X(x + 138), Y(116), Pal.Gold);
+        // toldo metálico branco
+        R(c, x + 118, 86, 40, 4, Pal.White); for (int k = 0; k < 40; k += 5) R(c, x + 118 + k, 90, 1, 4, new Color32(200, 200, 200, 255));
+        // bromélias vermelhas atrás do muro
+        for (int k = 0; k < 7; k++)
+        {
+            float bx = x + 4 + k * 9 + (k > 3 ? 70 : 0);
+            R(c, bx + 2, 128, 2, 8, Pal.Green); R(c, bx, 124, 2, 6, Pal.Red); R(c, bx + 4, 123, 2, 7, Pal.Red); R(c, bx + 2, 121, 2, 5, new Color32(240, 70, 70, 255));
+        }
+        // muro baixo rosa com pilares amarelos e portão de ferro creme
+        R(c, x, 134, 160, 12, pink); R(c, x, 134, 160, 2, pinkDark);
+        foreach (var px in new[] { 0, 76, 120, 154 }) { R(c, x + px, 128, 7, 18, new Color32(232, 200, 120, 255)); R(c, x + px - 1, 127, 9, 2, new Color32(210, 176, 100, 255)); }
+        R(c, x + 83, 130, 37, 16, new Color32(160, 150, 120, 255));
+        for (int gy = 0; gy < 16; gy += 4)
+            for (int gx = 0; gx < 37; gx += 4)
+            {
+                R(c, x + 83 + gx + 1, 130 + gy, 2, 1, Pal.Cream);
+                R(c, x + 83 + gx, 131 + gy, 1, 2, Pal.Cream);
+            }
+        R(c, x + 6, 136, 70, 6, new Color32(222, 214, 190, 255)); // grade sobre o muro
+        for (int k = 0; k < 70; k += 4) R(c, x + 6 + k, 136, 1, 6, new Color32(180, 170, 150, 255));
+    }
+
+    // pastelaria: parede amarela, letreiro laranja pintado à mão
+    void DrawPastelaria(PixelCanvas c, float x)
+    {
+        R(c, x, 64, 116, 82, new Color32(236, 210, 90, 255));
+        R(c, x, 60, 116, 6, new Color32(210, 184, 70, 255));
+        R(c, x + 80, 50, 22, 12, new Color32(120, 140, 170, 255)); // caixa d'água
+        R(c, x + 6, 70, 104, 26, Pal.Orange);
+        R(c, x + 7, 71, 102, 24, new Color32(250, 150, 50, 255));
+        c.Text("PASTEIS", X(x + 30), Y(73), Pal.Black, 2);
+        c.Text("CARNE QUEIJO", X(x + 34), Y(88), Pal.Black);
+        for (int k = 0; k < 116; k += 10) { R(c, x + k, 98, 5, 8, Pal.Red); R(c, x + k + 5, 98, 5, 8, Pal.White); }
+        R(c, x + 8, 108, 46, 38, new Color32(150, 150, 150, 255)); // porta de enrolar aberta
+        R(c, x + 10, 110, 42, 36, new Color32(50, 40, 36, 255));
+        R(c, x + 12, 126, 38, 20, Pal.Gray); R(c, x + 14, 128, 34, 10, new Color32(255, 230, 170, 255));
+        for (int k = 0; k < 3; k++) Art.Pastel(c, X(x + 16 + k * 11), Y(130), 1);
+        R(c, x + 62, 108, 18, 38, Pal.WoodDark);
+        R(c, x + 86, 112, 24, 18, Pal.Black); c.Text("8,00", X(x + 90), Y(118), Pal.White);
+        for (int k = 0; k < 3; k++) { float ph = t * 1.3f + k * 0.8f; c.Set(X(x + 90 + k * 4 + Mathf.Sin(ph * 5) * 2), Y(50 - Mathf.Repeat(ph, 1f) * 14), Pal.White); }
+    }
+
+    // boteco: azulejo verde, portas de aço abertas, mesas de plástico amarelas
+    void DrawBar(PixelCanvas c, float x)
+    {
+        R(c, x, 58, 150, 88, new Color32(230, 226, 214, 255));
+        R(c, x, 54, 150, 6, new Color32(190, 186, 176, 255));
+        R(c, x, 112, 150, 34, new Color32(60, 140, 110, 255));
+        for (int ty = 112; ty < 146; ty += 4) R(c, x, ty, 150, 1, new Color32(40, 110, 86, 255));
+        for (int tx = 0; tx < 150; tx += 4) R(c, x + tx, 112, 1, 34, new Color32(40, 110, 86, 255));
+        bool flick = Mathf.Repeat(t, 3.1f) < 0.1f;
+        R(c, x + 10, 64, 130, 16, Pal.Black);
+        c.Text("BAR DO CAMPEONATO", X(x + 41), Y(66), flick ? Pal.Purple : Pal.Pink);
+        c.Text("SINUCA - SAMBA - PASTEL", X(x + 29), Y(73), Pal.Cyan);
+        foreach (var dx in new[] { 20, 62, 104 })
+        {
+            R(c, x + dx, 84, 30, 6, new Color32(150, 150, 156, 255));
+            for (int k = 0; k < 6; k += 2) R(c, x + dx, 84 + k, 30, 1, new Color32(120, 120, 126, 255));
+            R(c, x + dx, 90, 30, 56, new Color32(40, 30, 28, 255));
+        }
+        R(c, x + 22, 100, 26, 4, new Color32(110, 70, 40, 255)); // balcão
+        for (int k = 0; k < 5; k++) R(c, x + 24 + k * 5, 94, 2, 6, k % 2 == 0 ? Pal.Green : Pal.Cream);
+        R(c, x + 64, 108, 26, 16, Pal.Felt); R(c, x + 63, 107, 28, 1, Pal.Wood); // mesa de sinuca lá dentro
+        for (int k = 0; k < 3; k++) { float mx = x + 14 + k * 46; R(c, mx, 150, 14, 9, Pal.Yellow); R(c, mx - 5, 152, 4, 6, Pal.Red); R(c, mx + 15, 152, 4, 6, Pal.Red); R(c, mx + 5, 148, 2, 4, Pal.Cream); }
+        if ((int)(t * 2) % 2 == 0) c.Text("V", X(431), Y(140), Pal.Yellow, 1, true);
+    }
+
+    void DrawLoja(PixelCanvas c, float x)
+    {
+        R(c, x, 92, 62, 54, new Color32(110, 70, 130, 255));
+        R(c, x, 88, 62, 6, new Color32(90, 56, 110, 255));
+        R(c, x + 2, 96, 58, 10, Pal.Black);
+        c.Text("TACOS DO JUJU", X(x + 5), Y(98), Pal.Gold);
+        R(c, x + 6, 110, 50, 36, new Color32(60, 40, 36, 255));
+        for (int k = 0; k < 6; k++) R(c, x + 10 + k * 8, 112, 2, 32, Cues.All[k % Cues.All.Length].shaft);
+    }
+
+    void DrawOficina(PixelCanvas c, float x)
+    {
+        R(c, x, 66, 170, 80, new Color32(150, 156, 166, 255));
+        R(c, x, 60, 170, 8, new Color32(120, 126, 136, 255));
+        for (int k = 0; k < 170; k += 8) R(c, x + k, 60, 1, 8, new Color32(100, 106, 116, 255));
+        R(c, x + 6, 70, 158, 12, Pal.Navy);
+        c.Text("OFICINA DO PAULAO", X(x + 51), Y(73), Pal.Orange);
+        R(c, x + 50, 88, 70, 58, new Color32(36, 36, 40, 255)); // portão aberto
+        for (int k = 0; k < 3; k++) R(c, x + 50, 88 + k * 2, 70, 1, new Color32(120, 120, 130, 255));
+        R(c, x + 60, 120, 50, 18, new Color32(200, 60, 60, 255)); R(c, x + 64, 114, 30, 8, new Color32(200, 60, 60, 255)); // carro no elevador
+        for (int k = 0; k < 4; k++) { c.Circle(X(x + 20), Y(138 - k * 5), 6, Pal.Black); c.Circle(X(x + 20), Y(138 - k * 5), 2, Pal.DarkGray); }
+        R(c, x + 134, 124, 20, 22, Pal.Red); R(c, x + 136, 126, 16, 2, Pal.Yellow); // caixa de ferramentas
+        R(c, x + 64, 146, 22, 2, new Color32(30, 30, 34, 140)); // mancha de óleo
+    }
+
+    void DrawParkedTaxi(PixelCanvas c, float x, float y)
+    {
+        R(c, x + 2, y + 21, 44, 3, new Color32(0, 0, 0, 80));
+        R(c, x, y + 4, 46, 16, Pal.Taxi);
+        R(c, x + 10, y, 24, 6, Pal.Taxi);
+        R(c, x + 12, y + 1, 9, 4, Pal.Cyan); R(c, x + 23, y + 1, 9, 4, Pal.Cyan);
+        for (int k = 0; k < 11; k++) { R(c, x + 2 + k * 4, y + 11, 2, 1, Pal.Black); R(c, x + 4 + k * 4, y + 12, 2, 1, Pal.Black); }
+        R(c, x + 17, y - 4, 10, 4, Pal.Red); c.Text("T", X(x + 20), Y(y - 4), Pal.White);
+        c.Circle(X(x + 10), Y(y + 20), 3.5f, Pal.Black); c.Circle(X(x + 36), Y(y + 20), 3.5f, Pal.Black);
+        if ((int)(t * 2) % 2 == 0) R(c, x + 44, y + 7, 2, 3, Pal.Yellow);
+    }
+
+    void DrawKombi(PixelCanvas c, float x, float y)
+    {
+        R(c, x + 2, y + 22, 48, 3, new Color32(0, 0, 0, 80));
+        R(c, x, y, 50, 12, Pal.White); R(c, x, y + 12, 50, 10, new Color32(70, 120, 200, 255));
+        for (int k = 0; k < 4; k++) R(c, x + 4 + k * 11, y + 3, 8, 6, Pal.Cyan);
+        R(c, x + 18, y + 13, 14, 3, Pal.White);
+        c.Circle(X(x + 10), Y(y + 22), 3.5f, Pal.Black); c.Circle(X(x + 40), Y(y + 22), 3.5f, Pal.Black);
+    }
+
+    void DrawPole(PixelCanvas c, float x)
+    {
+        R(c, x - 2, 70, 4, 84, new Color32(190, 186, 176, 255));
+        R(c, x - 2, 70, 1, 84, new Color32(220, 216, 206, 255));
+        R(c, x - 8, 72, 16, 2, new Color32(150, 146, 136, 255));
+    }
+
+    void DrawWires(PixelCanvas c)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            int y0 = 72 + k * 2;
+            for (int x = -40; x < 360; x++)
+            {
+                float wx = x + cam.x;
+                float sag = Mathf.Sin(Mathf.Repeat(wx - 236, 284) / 284f * Mathf.PI) * 10;
+                c.Set(x, Y(y0 + sag), Pal.A(Pal.Black, 160));
+            }
+        }
+    }
+
+    void DrawTree(PixelCanvas c, float x, float y)
+    {
+        R(c, x - 2, y - 6, 4, 12, Pal.WoodDark);
+        c.Circle(X(x), Y(y - 16), 13, new Color32(40, 110, 50, 255));
+        c.Circle(X(x - 4), Y(y - 20), 8, new Color32(60, 140, 60, 255));
+        c.Set(X(x + 5), Y(y - 22), Pal.Red); c.Set(X(x - 7), Y(y - 12), Pal.Red);
+    }
+
+    /// <summary>Bonequinho 12x22 com contorno: cabelo, rosto, camisa, calça e passo animado.</summary>
+    void DrawWalker(PixelCanvas c, Face f, Vector2 p, int dir, float walk) => Walker(c, f, X(p.x), Y(p.y), dir, walk);
+
+    /// <summary>Bonequinho em coordenadas de tela, com os pés em (px, py). Usado também nos interiores.</summary>
+    public static void Walker(PixelCanvas c, Face f, int px, int py, int dir, float walk)
+    {
+        int x = px - 6, y = py - 22;
+        int step = walk > 0 ? ((int)(walk * 8) % 2) : -1;
+        var outline = new Color32(30, 20, 26, 255);
+        var pants = f == Cast.Raimundo || f == Cast.Caco ? new Color32(40, 50, 44, 255) : new Color32(50, 60, 110, 255);
+        var shirtDark = Color32.Lerp(f.shirt, Pal.Black, 0.3f);
+        var skinDark = Color32.Lerp(f.skin, Pal.Black, 0.25f);
+        c.Rect(x + 1, y + 21, 10, 2, new Color32(0, 0, 0, 70));
+        // contorno
+        c.Rect(x + 1, y - 1, 10, 10, outline);
+        c.Rect(x, y + 8, 12, 9, outline);
+        c.Rect(x + 2, y + 16, 8, 6, outline);
+        // pernas
+        c.Rect(x + 3, y + 16 + (step == 0 ? -1 : 0), 2, 5, pants);
+        c.Rect(x + 7, y + 16 + (step == 1 ? -1 : 0), 2, 5, pants);
+        c.Rect(x + 3, y + 20, 2, 1, outline); c.Rect(x + 7, y + 20, 2, 1, outline);
+        // tronco e braços
+        c.Rect(x + 1, y + 9, 10, 7, f.shirt);
+        c.Rect(x + 1, y + 14, 10, 2, shirtDark);
+        if (f.chain) { c.Set(x + 5, y + 10, Pal.Gold); c.Set(x + 6, y + 10, Pal.Gold); }
+        if (f == Cast.Caco) { c.Rect(x + 5, y + 9, 2, 5, Pal.Red); }
+        c.Rect(x + 1, y + 10 + (step == 1 ? 1 : 0), 1, 4, f.skin); c.Rect(x + 10, y + 10 + (step == 0 ? 1 : 0), 1, 4, f.skin);
+        // cabeça
+        c.Rect(x + 2, y, 8, 8, f.skin);
+        c.Rect(x + 9, y + 1, 1, 7, skinDark);
+        var hair = f.style == HairStyle.Cap ? f.accent : f.hair;
+        switch (f.style)
+        {
+            case HairStyle.Bald: c.Rect(x + 2, y + 2, 1, 3, hair); c.Rect(x + 9, y + 2, 1, 3, hair); break;
+            case HairStyle.Curly: c.Rect(x + 1, y - 1, 10, 4, hair); c.Rect(x + 1, y + 3, 2, 7, hair); c.Rect(x + 9, y + 3, 2, 7, hair); break;
+            case HairStyle.Bun: c.Rect(x + 2, y, 8, 3, hair); c.Rect(x + 4, y - 2, 4, 2, hair); break;
+            case HairStyle.Cap: c.Rect(x + 2, y, 8, 3, hair); c.Rect(dir == 2 ? x : x + 6, y + 2, 5, 1, Color32.Lerp(hair, Pal.Black, 0.3f)); break;
+            default: c.Rect(x + 2, y, 8, dir == 1 ? 6 : 3, hair); if (dir != 1) { c.Set(x + 2, y + 3, hair); c.Set(x + 9, y + 3, hair); } break;
+        }
+        if (f == Cast.Mordecai) { c.Rect(x + 4, y - 5, 3, 5, hair); c.Rect(x + 5, y - 7, 2, 2, hair); }
+        if (f == Cast.Rigby) { c.Rect(x + 2, y - 2, 2, 2, hair); c.Rect(x + 8, y - 2, 2, 2, hair); }
+        if (dir == 1) { c.Rect(x + 2, y, 8, 6, hair); return; }
+        int ex = dir == 2 ? -1 : dir == 3 ? 1 : 0;
+        if (f.glasses) c.Rect(x + 3 + ex, y + 4, 6, 1, Pal.Black);
+        c.Set(x + 4 + ex, y + 4, Pal.Black); c.Set(x + 7 + ex, y + 4, Pal.Black);
+        if (f == Cast.Acostinho && Photos.Has("acostinho")) c.Rect(x + 3 + ex, y + 4, 6, 1, Pal.Black); // óculos escuros da foto
+        if (f.mustache) c.Rect(x + 4 + ex, y + 6, 4, 1, f.hair);
+        else c.Rect(x + 5 + ex, y + 6, 2, 1, Pal.DarkRed);
+    }
+
+    void DrawHud(PixelCanvas c)
+    {
+        c.Rect(0, 0, 320, 14, Pal.A(Pal.Black, 200));
+        c.Text("PASTEIS R$ " + Game.I.Money + "/" + Game.Goal, 4, 4, Pal.Lime, 1, true);
+        c.Text("CAIXINHA R$ " + Game.I.TaxiCash, 96, 4, Pal.Gold, 1, true);
+        string goal = "BAR: FASE " + (stage + 1) + "/" + Game.Stages.Length;
+        c.Text(goal, 316 - PixelCanvas.TextWidth(PixelCanvas.Clean(goal)), 4, Pal.White, 1, true);
+        for (int k = 0; k < Game.I.PendingPowers.Count; k++) Art.PowerIcon(c, Game.I.PendingPowers[k], 186 + k * 12, 7, t);
+
+        string prompt = null;
+        var npc = NearNpc();
+        if (npc != null) prompt = "E: FALAR COM " + npc.face.name;
+        else { var pl = NearPlace(); if (pl != null) prompt = pl.prompt; }
+        if (prompt != null)
+        {
+            int w = PixelCanvas.TextWidth(PixelCanvas.Clean(prompt)) + 12;
+            c.Box(160 - w / 2, 164, w, 13, Pal.Navy, Pal.Yellow);
+            c.TextCenter(prompt, 160, 168, Pal.Yellow, 1);
+        }
+        else c.TextCenter("WASD: ANDAR   E: INTERAGIR   TAB: MISSOES   ESC: PAUSA", 160, 170, Pal.A(Pal.White, 220), 1);
+
+        if (Input.GetKey(KeyCode.Tab)) Missions.Draw(c);
+
+        if (toastTime > 0)
+        {
+            int w = PixelCanvas.TextWidth(PixelCanvas.Clean(toast)) + 12;
+            c.Box(160 - w / 2, 34, w, 13, Pal.DarkRed, Pal.Gold);
+            c.TextCenter(toast, 160, 38, Pal.Gold, 1);
+        }
+    }
+}

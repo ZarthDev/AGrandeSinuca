@@ -11,6 +11,7 @@ public class AutoTest : MonoBehaviour
     {
         var args = System.Environment.GetCommandLineArgs();
         if (System.Array.IndexOf(args, "-autotest") < 0) return;
+        game.Testing = true;
         var t = game.gameObject.AddComponent<AutoTest>();
         int i = System.Array.IndexOf(args, "-shots");
         t.dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Application.persistentDataPath;
@@ -30,6 +31,8 @@ public class AutoTest : MonoBehaviour
         pool.DebugShoot(0f, 1f);
         yield return new WaitForSeconds(0.25f); Shot("5-break");
         yield return new WaitForSeconds(4f); Shot("6-depois");
+        pool.DebugBark(false); yield return new WaitForSeconds(0.3f); Shot("6-fala-rival");
+        pool.DebugBark(true); yield return new WaitForSeconds(0.3f); Shot("6-fala-acostinho");
         yield return new WaitForSeconds(2f);
         for (int i = 0; i < 3; i++)
         {
@@ -37,6 +40,67 @@ public class AutoTest : MonoBehaviour
             yield return new WaitForSeconds(1.9f); Shot("6b-cpu-mira-" + i);
             yield return new WaitForSeconds(5f); Shot("6c-cpu-depois-" + i);
         }
+        pool.DebugEightShot();
+        yield return new WaitForSeconds(0.5f); Shot("10-oito-a");
+        yield return new WaitForSeconds(1.2f); Shot("10-oito-b");
+        yield return new WaitForSeconds(4f); Shot("10-oito-fim");
+        var bairro = new Overworld(3);
+        Game.I.SetScreen(bairro);
+        foreach (var x in new[] { 150, 430, 640 })
+        {
+            bairro.DebugMoveTo(x, 165);
+            yield return new WaitForSeconds(0.6f); Shot("8-bairro-" + x);
+        }
+        foreach (var (x, y) in new[] { (360, 280), (640, 270), (920, 280), (1000, 165), (1220, 165) })
+        {
+            bairro.DebugMoveTo(x, y);
+            yield return new WaitForSeconds(0.6f); Shot("8b-bairro-" + x + "-" + y);
+        }
+        bairro.DebugMoveTo(1085, 172);
+        yield return new WaitForSeconds(0.3f);
+        bairro.DebugTalkNearest();
+        yield return new WaitForSeconds(0.2f); Game.I.DebugAdvance();
+        yield return new WaitForSeconds(0.4f); Shot("8c-escolha");
+        Game.I.DebugAdvance();
+        yield return new WaitForSeconds(2.5f); Shot("8d-resposta");
+        foreach (var room in new[] { "casa", "pastelaria", "oficina", "bar" })
+        {
+            var ow = new Overworld(1);
+            Game.I.SetScreen(ow);
+            var inside = ow.DebugEnter(room);
+            inside.DebugMoveTo(160, 150);
+            yield return new WaitForSeconds(0.8f); Shot("15-dentro-" + room);
+        }
+        var duel = new GuitarDuel(() => { });
+        Game.I.SetScreen(duel);
+        yield return new WaitForSeconds(0.5f); Shot("16-guitarra-menu");
+        duel.DebugStart(1);
+        yield return new WaitForSeconds(6f); Shot("16-guitarra-tocando");
+        var acapulco = new TaxiRide(ok => { });
+        Game.I.SetScreen(acapulco);
+        yield return new WaitForSeconds(3f); Shot("17-acapulco");
+        acapulco.DebugArrive();
+        yield return new WaitForSeconds(1.5f); Shot("17-acapulco-fim");
+        Game.I.SetScreen(new Training());
+        yield return new WaitForSeconds(0.5f); Shot("18-treino");
+        var mm = new Overworld(1);
+        Game.I.SetScreen(mm);
+        mm.DebugEnter("bar").DebugMoveTo(64, 166);
+        yield return new WaitForSeconds(0.3f);
+        Game.I.SetScreen(new CueShop(() => { }));
+        yield return new WaitForSeconds(0.6f); Shot("11-loja");
+        Game.I.SetScreen(new TaxiRide(() => { }));
+        yield return new WaitForSeconds(3.5f); Shot("12-taxi");
+        Game.I.SetScreen(new Cutscene(Story.BeforeStage(2), () => { }));
+        yield return new WaitForSeconds(0.4f); Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance();
+        yield return new WaitForSeconds(0.5f); Shot("13-caco");
+        Game.I.SetScreen(new Cutscene(Story.BeforeStage(3), () => { }));
+        yield return new WaitForSeconds(0.4f); Game.I.DebugAdvance(); yield return null; Game.I.DebugAdvance();
+        yield return new WaitForSeconds(0.5f); Shot("13-raimundo");
+        Game.I.SetScreen(new Cutscene(Story.Intro, () => { }));
+        yield return new WaitForSeconds(0.3f);
+        for (int k = 0; k < 2; k++) { Game.I.DebugAdvance(); yield return null; yield return null; Game.I.DebugAdvance(); yield return new WaitForSeconds(0.5f); }
+        Shot("14-sala");
         Game.I.SetScreen(new Cutscene(Story.Ending, () => { }));
         yield return new WaitForSeconds(3f); Shot("7-final");
         Debug.Log("AUTOTEST OK");

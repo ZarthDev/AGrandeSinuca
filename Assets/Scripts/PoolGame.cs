@@ -38,7 +38,7 @@ public class StageInfo
 /// o primeiro a encaçapar define lisas (1-7) ou listradas (9-15). Vence quem limpar
 /// o seu grupo e depois encaçapar a 8. Falta dá bola na mão para o adversário.
 /// </summary>
-public class PoolGame : IScreen
+public class PoolGame : IScreen, IPausable
 {
     const float L = 50, T = 40, R = 270, B = 156;
     const float BaseRadius = 4f, CornerPocket = 7.5f, SidePocket = 6.5f;
@@ -89,6 +89,14 @@ public class PoolGame : IScreen
 
     bool pwMira, pwPastel, pwCacapa, pwGorda, pwBandeira;
 
+    // câmera lenta da bola 8
+    bool eightCam;
+    float timeScale = 1f, zoom = 1f, eightHold;
+    Vector2 zoomCenter = new Vector2(160, 98);
+
+    // falas durante a partida
+    Face barkWho; string barkText; float barkTime;
+
     public PoolGame(StageInfo stage, int stageIndex, System.Action<bool, int> onFinish)
     {
         this.stage = stage;
@@ -97,6 +105,8 @@ public class PoolGame : IScreen
         shotClock = stage.shotClock;
         Rack();
         SpawnToken(); SpawnToken();
+        inventory.AddRange(Game.I.PendingPowers);
+        Game.I.PendingPowers.Clear();
         Game.I.Music.SetMood(0.65f, false);
     }
 
@@ -157,11 +167,10 @@ public class PoolGame : IScreen
 
     public void Update(float dt)
     {
-        t += dt; stateTime += dt; bannerTime -= dt;
+        t += dt; stateTime += dt; bannerTime -= dt; barkTime -= dt;
         for (int i = popups.Count - 1; i >= 0; i--) { popups[i].life -= dt; popups[i].p.y -= dt * 14; if (popups[i].life <= 0) popups.RemoveAt(i); }
         foreach (var tk in tokens) tk.age += dt;
 
-        if (Input.GetKeyDown(KeyCode.Escape)) { Game.I.GoToMenu(); return; }
 
         switch (state)
         {
@@ -179,8 +188,14 @@ public class PoolGame : IScreen
                 UpdateCpu(dt);
                 break;
             case State.Rolling:
-                Simulate(dt);
-                if (AllStopped()) Resolve();
+                UpdateEightCam(dt);
+                Simulate(dt * timeScale);
+                if (AllStopped())
+                {
+                    if (eightCam && eightHold > 0) { eightHold -= dt; break; }
+                    EndEightCam();
+                    Resolve();
+                }
                 break;
             case State.Won:
             case State.Lost:
@@ -224,7 +239,7 @@ public class PoolGame : IScreen
         {
             if (Input.GetMouseButtonDown(1)) { Enter(State.Aim); power = 0; return; }
             chargeTime += dt;
-            power = Mathf.PingPong(chargeTime * 1.1f, 1f);
+            power = Mathf.PingPong(chargeTime * 1.1f * Cues.Equipped.powerSpeed, 1f);
             if (!held) Shoot();
         }
     }
@@ -295,7 +310,7 @@ public class PoolGame : IScreen
     void Shoot()
     {
         BeginShot();
-        float speed = 50 + power * power * 420;
+        float speed = (50 + power * power * 420) * (playerTurn ? Cues.Equipped.powerMul : 1f);
         shotDir = new Vector2(Mathf.Cos(aimAngle), Mathf.Sin(aimAngle));
         Cue.v = shotDir * speed;
         Game.I.Sfx.Play(Game.I.Sfx.cue, 0.4f + power);
@@ -308,6 +323,21 @@ public class PoolGame : IScreen
     {
         state = State.Aim; aimAngle = angle; power = strength; Shoot();
     }
+
+    /// <summary>Autoteste: só a 8 na mesa, jogador mira direto para a caçapa.</summary>
+    public void DebugEightShot()
+    {
+        playerTurn = true; playerGroup = Solids;
+        for (int n = 1; n < 16; n++) balls[n].on = n == 8;
+        balls[8].p = new Vector2(240, 70); balls[8].v = Vector2.zero;
+        Cue.on = true; Cue.p = new Vector2(200, 110); Cue.v = Vector2.zero;
+        var dir = (new Vector2(R, T) - balls[8].p).normalized;
+        var ghost = balls[8].p - dir * BaseRadius * 2;
+        var aim = ghost - Cue.p;
+        DebugShoot(Mathf.Atan2(aim.y, aim.x), 0.55f);
+    }
+
+    public void DebugBark(bool player) { playerTurn = player; BarkFor(false, true, false); playerTurn = true; }
 
     /// <summary>Passa a vez para a CPU (autoteste).</summary>
     public void DebugCpuTurn() { playerTurn = false; StartCpuTurn(false); }
@@ -471,10 +501,16 @@ public class PoolGame : IScreen
         a.v -= n * j; b.v += n * j;
         Game.I.Sfx.Play(Game.I.Sfx.clack, Mathf.Clamp01(rel / 200f));
 
+        if ((a.n == 8 || b.n == 8) && groupAtShot != Open && ownLeftAtShot == 0 && !eightCam)
+        {
+            eightCam = true; eightHold = 1.2f;
+            Game.I.Music.SetMood(0.2f, false);
+        }
+
         if ((a.n == 0 || b.n == 0) && firstHit == 0)
         {
             firstHit = a.n == 0 ? b.n : a.n;
-            Cue.v += shotDir * (spin * rel * 0.55f); // seguida ou puxada
+            Cue.v += shotDir * (spin * rel * 0.55f * (playerTurn ? Cues.Equipped.spinMul : 1f)); // seguida ou puxada
         }
     }
 
@@ -552,6 +588,7 @@ public class PoolGame : IScreen
         if (pwPastel && playerTurn && ownPotted > 0 && Remaining(group) > 0) RemoveOneOwnBall(group);
 
         if (foul != null) { ShowBanner(foul, Pal.Red); Game.I.Sfx.Play(Game.I.Sfx.miss); }
+        BarkFor(foul != null, ownPotted > 0 && foul == null, isBreak);
 
         pwMira = pwPastel = pwCacapa = pwBandeira = false;
         if (pwGorda) { pwGorda = false; Cue.r = BaseRadius; }
@@ -649,6 +686,99 @@ public class PoolGame : IScreen
 
     void ShowBanner(string text, Color32 col) { banner = text; bannerTime = 1.4f; bannerColor = col; }
 
+    // ---------------- Câmera lenta da bola 8 ----------------
+
+    void UpdateEightCam(float dt)
+    {
+        if (!eightCam) return;
+        timeScale = Mathf.MoveTowards(timeScale, 0.22f, dt * 3f);
+        zoom = Mathf.MoveTowards(zoom, 2.2f, dt * 3f);
+        zoomCenter = Vector2.Lerp(zoomCenter, balls[8].p, 1f - Mathf.Exp(-dt * 6f));
+    }
+
+    void EndEightCam()
+    {
+        if (!eightCam) return;
+        eightCam = false; timeScale = 1f; zoom = 1f;
+        Game.I.Music.SetMood(0.65f, false);
+    }
+
+    // ---------------- Falas durante a partida ----------------
+
+    static readonly string[] AcostinhoPot =
+    {
+        "Bandeirada! Taximetro rodando!", "Isso e que e corrida certeira!", "Caiu que nem passageiro em dia de chuva!",
+        "Taxista, empresario, visionario... e craque!", "Anota ai, Bebela: mais uma!"
+    };
+    static readonly string[] AcostinhoOnCpuMiss =
+    {
+        "Ih, deu bandeira dois pra voce!", "Errou! O taxista agradece.", "Essa foi de marcha a re, hein!", "Pegou o caminho mais longo, foi?"
+    };
+    static readonly string[] AcostinhoMiss = { "Foi o buraco da rua, juro!", "A mesa ta torta, isso e sabotagem!", "Calma, calma. Tava so aquecendo." };
+
+    static string[] RivalBrag(Face f)
+    {
+        if (f == Cast.Tucao) return new[] { "Viu? Aprendi no fliperama!", "Toma, cunhado!", "Nem levantei do sofa pra essa." };
+        if (f == Cast.Lineuzinho) return new[] { "Calculado. Conforme a norma.", "Angulo de 42 graus. Exato.", "Dentro das especificacoes." };
+        if (f == Cast.Caco) return new[] { "Elegancia e isso, taxista.", "Ate na sinuca eu sou chique.", "Tacada de primeira classe!" };
+        if (f == Cast.Mordecai) return new[] { "Toca aqui, Rigby! Essa foi limpa!", "Isso sim e tacada de parque!", "Rigby, viu isso? Nem olhei!" };
+        if (f == Cast.Raimundo) return new[] { "Matematica pura, aluno!", "Isso vale nota dez!", "Geometria na veia!" };
+        return new[] { "Rei da cacapa, falei!", "Kombi nao perde, so demora.", "Vai pro acostamento, taxista!" };
+    }
+
+    static string[] RivalTaunt(Face f)
+    {
+        if (f == Cast.Tucao) return new[] { "Errou feio, hein, cunhado!", "Essa nem eu errava!", "Quer que eu te empreste o taco?" };
+        if (f == Cast.Lineuzinho) return new[] { "Tacada fora das especificacoes.", "Vou anotar isso no relatorio.", "Infracao grave, Acostinho." };
+        if (f == Cast.Caco) return new[] { "Que tacada mais popular!", "Errou? Tipico de quem anda de onibus.", "Que coisa mais suburbio!" };
+        if (f == Cast.Mordecai) return new[] { "Rigby ta rindo de voce, cara.", "Errou! Nem o Rigby erra essa!", "Taxista, isso foi muito fraco." };
+        if (f == Cast.Raimundo) return new[] { "Zero! Vai pra recuperacao!", "Nao estudou, ne, aluno?", "Errado! Senta la no fundo!" };
+        return new[] { "Volta pro ponto de taxi!", "Erro de principiante!", "Ta com o freio de mao puxado?" };
+    }
+
+    static string Pick(string[] arr) => arr[Random.Range(0, arr.Length)];
+
+    void Bark(Face who, string text) { barkWho = who; barkText = text; barkTime = 2.8f; }
+
+    /// <summary>Escolhe quem fala de acordo com o resultado da tacada.</summary>
+    void BarkFor(bool foul, bool ownPotted, bool breakShot)
+    {
+        var rival = stage.rival;
+        int group = ShooterGroup;
+        bool onEight = group != Open && Remaining(group) == 0;
+        if (playerTurn)
+        {
+            if (foul) Bark(rival, "Falta! Bola na mao pra mim, " + (rival == Cast.Tucao ? "cunhado!" : "taxista!"));
+            else if (ownPotted && onEight) Bark(Cast.Acostinho, "Agora e a oito. Segura, Dona Nene!");
+            else if (ownPotted) Bark(Cast.Acostinho, breakShot ? "Saida de campeao! Taxista sabe largar!" : Pick(AcostinhoPot));
+            else if (Random.value < 0.7f) Bark(rival, Pick(RivalTaunt(rival)));
+            else Bark(Cast.Acostinho, Pick(AcostinhoMiss));
+        }
+        else
+        {
+            if (foul) Bark(Cast.Acostinho, "Falta! Me da essa branca aqui!");
+            else if (ownPotted && onEight) Bark(rival, "Agora e a oito. Ja era, taxista!");
+            else if (ownPotted) Bark(rival, Pick(RivalBrag(rival)));
+            else Bark(Cast.Acostinho, Pick(AcostinhoOnCpuMiss));
+        }
+    }
+
+    void DrawBark(PixelCanvas c)
+    {
+        if (barkTime <= 0 || barkText == null) return;
+        bool left = barkWho == Cast.Acostinho;
+        string name = barkWho.name.ToUpperInvariant() + ":";
+        string text = PixelCanvas.Clean(barkText);
+        int w = Mathf.Min(236, PixelCanvas.TextWidth(PixelCanvas.Clean(name)) + PixelCanvas.TextWidth(text) + 18);
+        int x = left ? 42 : 278 - w;
+        c.Box(x, 29, w, 13, Pal.A(Pal.Black, 220), left ? Pal.Lime : Pal.Orange);
+        // rabinho do balão apontando para o retrato
+        if (left) { c.Rect(x - 3, 34, 3, 2, Pal.Lime); } else { c.Rect(x + w, 34, 3, 2, Pal.Orange); }
+        int nx = c.Text(name, x + 5, 33, left ? Pal.Lime : Pal.Orange);
+        int maxChars = (w - nx - 14) / 4;
+        c.Text(text.Length > maxChars ? text.Substring(0, maxChars) : text, x + nx + 9, 33, Pal.White);
+    }
+
     // ---------------- Desenho ----------------
 
     public void Draw(PixelCanvas c)
@@ -684,7 +814,17 @@ public class PoolGame : IScreen
 
         if (state == State.Aim || state == State.Charging || (state == State.CpuThink && stateTime > 0.7f)) DrawAim(c);
 
+        if (zoom > 1.01f)
+        {
+            c.Zoom(zoomCenter, zoom);
+            int bar = (int)(22 * Mathf.Clamp01((zoom - 1f) / 1.2f));
+            c.Rect(0, 0, 320, bar, Pal.Black); c.Rect(0, 180 - bar, 320, bar, Pal.Black);
+            if (bar > 14) c.TextCenter("BOLA 8...", 160, 186 - bar, Pal.Gold, 1);
+            return;
+        }
+
         DrawHud(c);
+        DrawBark(c);
 
         foreach (var p in popups) c.TextCenter(p.text, (int)p.p.x, (int)p.p.y, p.color, 1);
 
@@ -712,7 +852,7 @@ public class PoolGame : IScreen
         int dashOffset = (int)(t * 10);
         Vector2 from = Cue.p;
         bool mira = pwMira && !cpu;
-        float maxLen = cpu ? 40 : mira ? 600 : 120;
+        float maxLen = cpu ? 40 : mira ? 600 : 120 + Cues.Equipped.aimBonus;
         int bounces = mira ? 3 : 0;
         for (int k = 0; k <= bounces && maxLen > 0; k++)
         {
@@ -735,10 +875,11 @@ public class PoolGame : IScreen
         var s0 = Cue.p - dir * (Cue.r + pull);
         var s1 = Cue.p - dir * (Cue.r + pull + 70);
         c.Line(s0.x + 1, s0.y + 1, s1.x + 1, s1.y + 1, Pal.A(Pal.Black, 100));
-        c.Line(s0.x, s0.y, s1.x, s1.y, cpu ? Pal.Wood : Pal.WoodLight);
+        var cueInfo = cpu ? Cues.All[0] : Cues.Equipped;
+        c.Line(s0.x, s0.y, s1.x, s1.y, cpu ? Pal.Wood : cueInfo.shaft);
         var mid = Cue.p - dir * (Cue.r + pull + 45);
-        c.Line(mid.x, mid.y, s1.x, s1.y, Pal.Black);
-        c.Line(s0.x, s0.y, s0.x - dir.x * 2, s0.y - dir.y * 2, Pal.Cyan);
+        c.Line(mid.x, mid.y, s1.x, s1.y, cueInfo.butt);
+        c.Line(s0.x, s0.y, s0.x - dir.x * 2, s0.y - dir.y * 2, cueInfo.tip);
     }
 
     struct RayHit { public Vector2 end; public Ball ball; public bool wallX; }
@@ -792,7 +933,7 @@ public class PoolGame : IScreen
         c.Text(rival, 316 - PixelCanvas.TextWidth(PixelCanvas.Clean(rival)), 4, playerTurn ? Pal.White : Pal.Orange, 1, true);
         DrawGroupRow(c, CpuGroup, 312, -1);
 
-        c.TextCenter("FASE " + (stageIndex + 1) + "/3", 160, 3, Pal.Yellow, 1);
+        c.TextCenter(stageIndex >= 0 ? "FASE " + (stageIndex + 1) + "/" + Game.Stages.Length : stage.title, 160, 3, Pal.Yellow, 1);
         bool blink = (int)(t * 3) % 2 == 0;
         c.TextCenter(playerTurn ? "SUA VEZ" : "VEZ DA CPU", 160, 12, playerTurn ? Pal.Lime : (blink ? Pal.Orange : Pal.Yellow), 2);
 
@@ -806,7 +947,7 @@ public class PoolGame : IScreen
         // painel esquerdo: Acostinho e poderes
         c.Rect(0, 27, 38, 153, Pal.A(Pal.Black, 170));
         if (playerTurn) c.Frame(1, 28, 36, 44, Pal.Lime);
-        Art.Portrait(c, Cast.Acostinho, 3, 30, 2, state == State.Rolling && playerTurn && pottedThisShot.Count > 0 && (int)(t * 8) % 2 == 0, Mathf.Repeat(t, 3.3f) < 0.12f);
+        Art.Portrait(c, Cast.Acostinho, 3, 30, 2, barkTime > 0 && barkWho == Cast.Acostinho && (int)(t * 8) % 2 == 0, Mathf.Repeat(t, 3.3f) < 0.12f);
         c.Text("PODER", 4, 74, Pal.Cyan, 1, true);
         for (int k = 0; k < MaxInventory; k++)
         {
@@ -830,7 +971,7 @@ public class PoolGame : IScreen
         // painel direito: rival e força
         c.Rect(282, 27, 38, 153, Pal.A(Pal.Black, 170));
         if (!playerTurn) c.Frame(283, 28, 36, 44, Pal.Orange);
-        bool rivalTalk = state == State.CpuThink && stateTime < 0.7f && (int)(t * 8) % 2 == 0;
+        bool rivalTalk = barkTime > 0 && barkWho == stage.rival && (int)(t * 8) % 2 == 0;
         Art.Portrait(c, stage.rival, 285, 30, 2, rivalTalk, Mathf.Repeat(t + 1, 2.7f) < 0.12f, true);
         c.Text("FORCA", 289, 74, Pal.Orange, 1, true);
         c.Frame(293, 82, 16, 84, Pal.White);

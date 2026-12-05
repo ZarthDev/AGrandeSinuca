@@ -5,7 +5,9 @@ public class MainMenu : IScreen
 {
     enum Page { Main, Help, Credits }
 
-    static readonly string[] Options = { "JOGAR", "COMO JOGAR", "CREDITOS", "SAIR" };
+    readonly string[] Options = Game.HasSave
+        ? new[] { "CONTINUAR", "NOVO JOGO", "MODO TREINO", "COMO JOGAR", "CREDITOS", "SAIR" }
+        : new[] { "NOVO JOGO", "MODO TREINO", "COMO JOGAR", "CREDITOS", "SAIR" };
     const string Title = "A GRANDE SINUCA";
     const string Subtitle = "OPERACAO TAXISTA";
 
@@ -58,12 +60,14 @@ public class MainMenu : IScreen
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || (Game.I.Clicked && mouseOn))
         {
             Game.I.Sfx.Play(Game.I.Sfx.power);
-            switch (sel)
+            switch (Options[sel])
             {
-                case 0: Game.I.NewGame(); break;
-                case 1: page = Page.Help; break;
-                case 2: page = Page.Credits; break;
-                case 3:
+                case "CONTINUAR": Game.I.ContinueGame(); break;
+                case "NOVO JOGO": Game.I.NewGame(); break;
+                case "MODO TREINO": Game.I.SetScreen(new Training()); break;
+                case "COMO JOGAR": page = Page.Help; break;
+                case "CREDITOS": page = Page.Credits; break;
+                case "SAIR":
                     Application.Quit();
 #if UNITY_EDITOR
                     UnityEditor.EditorApplication.isPlaying = false;
@@ -73,7 +77,7 @@ public class MainMenu : IScreen
         }
     }
 
-    static int OptionY(int i) => 104 + i * 13;
+    static int OptionY(int i) => 103 + i * 11;
 
     public void Draw(PixelCanvas c)
     {
@@ -117,7 +121,7 @@ public class MainMenu : IScreen
             Art.Ball(c, 270 + n * 10, 92 - bounce * 18, 4, new[] { 1, 8, 9 }[n - 1]);
         }
 
-        c.Box(100, 98, 120, 58, Pal.A(Pal.Navy, 220), Pal.Yellow);
+        c.Box(100, 97, 120, 10 + Options.Length * 11, Pal.A(Pal.Navy, 220), Pal.Yellow);
         for (int i = 0; i < Options.Length; i++)
         {
             bool on = i == sel;
@@ -151,7 +155,7 @@ public class MainMenu : IScreen
             "LIMPE O SEU GRUPO E MATE A 8. A 8 ANTES: PERDE.",
             "",
             "PASSE A BRANCA NOS ICONES PARA PEGAR PODERES.",
-            "USE COM 1, 2, 3 OU CLICANDO NO PAINEL.",
+            "USE COM 1, 2, 3 OU CLICANDO NO PAINEL. ESC: PAUSA.",
         };
         for (int i = 0; i < lines.Length; i++) c.Text(lines[i], 24, 32 + i * 8, Pal.White);
         for (int k = 0; k < 6; k++)
